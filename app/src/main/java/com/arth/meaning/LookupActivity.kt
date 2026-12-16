@@ -1,0 +1,412 @@
+package com.arth.meaning
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import java.util.Locale
+import java.util.concurrent.Executors
+
+/**
+ * The floating meaning card. It's a see-through activity, so it sits on top of
+ * whatever app you were using; tap outside the card or press Back to go back.
+ *
+ * Opened from: the text-selection menu, Share, the bubble, the Quick Settings
+ * tile, or the accessibility gesture.
+ */
+class LookupActivity : Activity() {
+
+    companion object {
+        const val EXTRA_QUERY = "com.arth.meaning.QUERY"
+        private val io = Executors.newSingleThreadExecutor()
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+
+    private lateinit var root: FrameLayout
+    private lateinit var card: LinearLayout
+    private lateinit var input: EditText
+    private lateinit var chipsScroll: HorizontalScrollView
+    private lateinit var chips: LinearLayout
+    private lateinit var loading: View
+    private lateinit var errorBox: View
+    private lateinit var errorText: TextView
+    private lateinit var errorAction: Button
+    private lateinit var result: View
+    private lateinit var term: TextView
+    private lateinit var kind: TextView
+    private lateinit var labelHi: TextView
+
+    private var current: Meaning? = null
+    private var lastQuery = ""
+    private var requestId = 0
+    private var wantKeyboard = false
+    private var cardBasePaddingBottom = 0
+
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_lookup)
+
+        root = view(R.id.root)
+        card = view(R.id.card)
+        input = view(R.id.input)
+        chipsScroll = view(R.id.chipsScroll)
+        chips = view(R.id.chips)
+        loading = view(R.id.loading)
+        errorBox = view(R.id.errorBox)
+        errorText = view(R.id.errorText)
+        errorAction = view(R.id.errorAction)
+        result = view(R.id.result)
+        term = view(R.id.term)
+        kind = view(R.id.kind)
+        labelHi = view(R.id.labelHi)
+
+        cardBasePaddingBottom = card.paddingBottom
+        applyInsets()
+
+        root.setOnClickListener { finish() }   // tap outside the card = close
+        card.setOnClickListener { }            // taps on the card stay on the card
+
+        view<ImageButton>(R.id.searchBtn).setOnClickListener { search(input.text.toString()) }
+        input.setSelectAllOnFocus(true)
+        input.setOnEditorActionListener { _, actionId, event ->
+            val enter = event != null && event.keyCode == KeyEvent.KEYCODE_ENTER &&
+                event.action == KeyEvent.ACTION_DOWN
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || enter) {
+                search(input.text.toString())
+                true
+            } else {
+                false
+            }
+        }
+        view<ImageButton>(R.id.speakBtn).setOnClickListener { speak() }
+        view<ImageButton>(R.id.copyBtn).setOnClickListener { copy() }
+
+        animateIn()
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        BubbleService.setPopupShowing(true)   // hide the bubble while the card is open
+    }
+
+    override fun onStop() {
+        super.onStop()
+        BubbleService.setPopupShowing(false)
+        // Leaving the card (Home, another app) closes it, like a real popup.
+        if (!isChangingConfigurations) finish()
+    }
+
+    override fun onDestroy() {
+        tts?.shutdown()
+        tts = null
+        super.onDestroy()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) return
+        // The clipboard can only be checked while our window has focus (Android 10+).
+        if (result.visibility != View.VISIBLE && loading.visibility != View.VISIBLE) loadChips()
+        if (wantKeyboard) {
+            wantKeyboard = false
+            showKeyboard()
+        }
+    }
+
+    // ---------- Entry points ----------
+
+    private fun handleIntent(i: Intent) {
+        val text = when (i.action) {
+            Intent.ACTION_PROCESS_TEXT -> i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+            Intent.ACTION_SEND -> i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            else -> i.getStringExtra(EXTRA_QUERY)
+        }.orEmpty().trim()
+
+        if (text.isEmpty() || looksLikeLink(text)) {
+            if (text.isNotEmpty()) toast("That's a link. Type the word you heard instead.")
+            showIdle()
+            return
+        }
+        input.setText(text)
+        search(text)
+    }
+
+    private fun looksLikeLink(s: String): Boolean =
+        !s.contains(' ') && (s.startsWith("http://") || s.startsWith("https://") || s.startsWith("www."))
+
+    // ---------- Search ----------
+
+    private fun search(raw: String) {
+        val q = raw.trim()
+        if (q.isEmpty()) {
+            showKeyboard()
+            return
+        }
+        lastQuery = q
+        hideKeyboard()
+        val id = ++requestId
+        showLoading()
+        val app = applicationContext
+        io.execute {
+            val outcome: Any = try {
+                MeaningClient.lookup(app, q)
+            } catch (e: Exception) {
+                e
+            }
+            main.post {
+                if (isFinishing || isDestroyed || id != requestId) return@post
+                when (outcome) {
+                    is Meaning -> showMeaning(outcome)
+                    is ArthException -> showError(outcome.userMessage, outcome.needsSettings)
+                    is Exception -> showError(
+                        "Something went wrong: ${outcome.message ?: outcome.javaClass.simpleName}",
+                        needsSettings = false
+                    )
+                }
+            }
+        }
+    }
+
+    // ---------- Screen states ----------
+
+    private fun showIdle() {
+        loading.visibility = View.GONE
+        errorBox.visibility = View.GONE
+        result.visibility = View.GONE
+        input.requestFocus()
+        wantKeyboard = true
+        if (hasWindowFocus()) {
+            wantKeyboard = false
+            showKeyboard()
+        }
+        loadChips()
+    }
+
+    private fun showLoading() {
+        chipsScroll.visibility = View.GONE
+        errorBox.visibility = View.GONE
+        result.visibility = View.GONE
+        loading.visibility = View.VISIBLE
+    }
+
+    private fun showError(message: String, needsSettings: Boolean) {
+        loading.visibility = View.GONE
+        result.visibility = View.GONE
+        errorBox.visibility = View.VISIBLE
+        errorText.text = message
+        if (needsSettings) {
+            errorAction.text = getString(R.string.open_settings)
+            errorAction.setOnClickListener {
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                finish()
+            }
+        } else {
+            errorAction.text = getString(R.string.try_again)
+            errorAction.setOnClickListener { search(lastQuery) }
+        }
+    }
+
+    private fun showMeaning(m: Meaning) {
+        current = m
+        loading.visibility = View.GONE
+        errorBox.visibility = View.GONE
+        chipsScroll.visibility = View.GONE
+        result.visibility = View.VISIBLE
+
+        term.text = m.term
+        val kindLabel = listOf(
+            m.partOfSpeech,
+            m.kind.takeIf { it in setOf("idiom", "slang", "abbreviation", "phrase") }.orEmpty()
+        ).filter { it.isNotBlank() }.distinct().joinToString("  ·  ")
+        kind.text = kindLabel
+        kind.visibility = if (kindLabel.isEmpty()) View.GONE else View.VISIBLE
+
+        labelHi.text = getString(if (Prefs.hinglish(this)) R.string.label_hindi_roman else R.string.label_hindi)
+        setPair(R.id.labelEn, R.id.meaningEn, m.meaningEn)
+        setPair(R.id.labelHi, R.id.meaningHi, m.meaningHi)
+        setPair(R.id.labelExample, R.id.example, m.example)
+        setPair(R.id.labelSimilar, R.id.similar, m.similar.joinToString(", "))
+
+        val note = view<TextView>(R.id.note)
+        note.text = m.note
+        note.visibility = if (m.note.isBlank()) View.GONE else View.VISIBLE
+    }
+
+    private fun setPair(labelId: Int, valueId: Int, value: String) {
+        val visible = if (value.isBlank()) View.GONE else View.VISIBLE
+        view<View>(labelId).visibility = visible
+        val v = view<TextView>(valueId)
+        v.text = value
+        v.visibility = visible
+    }
+
+    // ---------- Suggestion chips: Paste + recent words ----------
+
+    private fun loadChips() {
+        val pasteAvailable = clipboardHasText()
+        val app = applicationContext
+        io.execute {
+            val recent = try {
+                MeaningStore.recent(app, 8)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            main.post {
+                if (isFinishing || isDestroyed) return@post
+                if (result.visibility == View.VISIBLE || loading.visibility == View.VISIBLE) return@post
+                chips.removeAllViews()
+                if (pasteAvailable) addChip(getString(R.string.paste_chip), strong = true) { pasteAndSearch() }
+                for (m in recent) addChip(m.term, strong = false) {
+                    input.setText(m.term)
+                    search(m.term)
+                }
+                chipsScroll.visibility = if (chips.childCount > 0) View.VISIBLE else View.GONE
+            }
+        }
+    }
+
+    private fun addChip(text: String, strong: Boolean, onClick: () -> Unit) {
+        val d = resources.displayMetrics.density
+        val chip = TextView(this).apply {
+            this.text = text
+            textSize = 14f
+            maxLines = 1
+            setTextColor(getColor(if (strong) R.color.accent else R.color.text_primary))
+            setBackgroundResource(if (strong) R.drawable.bg_chip else R.drawable.bg_chip_plain)
+            setPadding((14 * d).toInt(), (8 * d).toInt(), (14 * d).toInt(), (8 * d).toInt())
+            setOnClickListener { onClick() }
+        }
+        val lp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        lp.marginEnd = (8 * d).toInt()
+        chips.addView(chip, lp)
+    }
+
+    private fun clipboardHasText(): Boolean = try {
+        val cm = getSystemService(ClipboardManager::class.java)
+        // Only checks the type, doesn't read the text (so no "pasted" toast).
+        cm != null && cm.hasPrimaryClip() && cm.primaryClipDescription?.hasMimeType("text/*") == true
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun pasteAndSearch() {
+        val cm = getSystemService(ClipboardManager::class.java) ?: return
+        val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)
+            ?.toString()?.trim().orEmpty()
+        if (text.isEmpty() || looksLikeLink(text)) {
+            toast("Nothing useful in the clipboard")
+            return
+        }
+        val q = text.take(300)
+        input.setText(q)
+        search(q)
+    }
+
+    // ---------- Pronounce + copy ----------
+
+    private fun speak() {
+        val m = current ?: return
+        val engine = tts
+        if (engine == null) {
+            tts = TextToSpeech(applicationContext) { status ->
+                ttsReady = status == TextToSpeech.SUCCESS
+                if (ttsReady) speakNow(m) else toast("Text-to-speech isn't available on this phone")
+            }
+        } else if (ttsReady) {
+            speakNow(m)
+        }
+    }
+
+    private fun speakNow(m: Meaning) {
+        val engine = tts ?: return
+        val isHindi = m.term.any { it in 'ऀ'..'ॿ' }
+        val wanted = Locale.forLanguageTag(if (isHindi) "hi-IN" else "en-IN")
+        val r = engine.setLanguage(wanted)
+        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+            engine.setLanguage(if (isHindi) Locale.forLanguageTag("hi") else Locale.US)
+        }
+        engine.speak(m.term, TextToSpeech.QUEUE_FLUSH, null, "arth")
+    }
+
+    private fun copy() {
+        val m = current ?: return
+        val cm = getSystemService(ClipboardManager::class.java) ?: return
+        cm.setPrimaryClip(ClipData.newPlainText("Meaning", m.shareText()))
+        if (Build.VERSION.SDK_INT < 33) toast("Copied")   // Android 13+ shows its own confirmation
+    }
+
+    // ---------- Window details ----------
+
+    private fun applyInsets() {
+        if (Build.VERSION.SDK_INT < 30) return   // older Android resizes for the keyboard by itself
+        window.setDecorFitsSystemWindows(false)
+        val topGap = root.paddingTop
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            val bars = insets.getInsets(WindowInsets.Type.systemBars())
+            val ime = insets.getInsets(WindowInsets.Type.ime())
+            v.setPadding(bars.left, bars.top + topGap, bars.right, 0)
+            card.setPadding(
+                card.paddingLeft, card.paddingTop, card.paddingRight,
+                cardBasePaddingBottom + maxOf(bars.bottom, ime.bottom)
+            )
+            WindowInsets.CONSUMED
+        }
+    }
+
+    private fun animateIn() {
+        val d = resources.displayMetrics.density
+        card.alpha = 0f
+        card.translationY = 48 * d
+        card.animate().alpha(1f).translationY(0f).setDuration(170).start()
+    }
+
+    private fun showKeyboard() {
+        input.requestFocus()
+        input.post {
+            getSystemService(InputMethodManager::class.java)
+                ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    private fun hideKeyboard() {
+        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(input.windowToken, 0)
+        input.clearFocus()
+    }
+
+    /** findViewById that fails loudly if the layout and the code ever disagree. */
+    private fun <T : View> view(id: Int): T = checkNotNull(findViewById<T>(id)) { "View not found: $id" }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+}

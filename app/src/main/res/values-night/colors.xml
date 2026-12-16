@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#FB923C</color>
+    <color name="accent_soft">#3B2414</color>
+    <color name="on_accent">#1C1917</color>
+    <color name="bg">#151311</color>
+    <color name="surface">#221F1C</color>
+    <color name="input_bg">#2E2A26</color>
+    <color name="text_primary">#F5F5F4</color>
+    <color name="text_secondary">#C9C3BD</color>
+    <color name="hint">#7D756E</color>
+    <color name="divider">#3A3532</color>
+    <color name="ripple">#33FFFFFF</color>
+    <color name="scrim">#80000000</color>
+</resources>

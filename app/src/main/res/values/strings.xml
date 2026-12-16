@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Arth</string>
+
+    <!-- Shown in other apps -->
+    <string name="menu_label">Meaning</string>
+    <string name="share_label">Arth: Meaning</string>
+    <string name="tile_label">Meaning</string>
+    <string name="tile_subtitle">Look up a word</string>
+    <string name="a11y_label">Arth gesture</string>
+    <string name="a11y_description">Lets you open Arth from anywhere with the accessibility shortcut: hold both volume keys, tap the accessibility button, or swipe up with two fingers. If you have selected a word on screen, Arth shows its meaning straight away. Arth only reads text you have selected, ignores password fields, and never saves or sends anything on its own.</string>
+
+    <!-- Lookup card -->
+    <string name="input_hint">Type a word… English, हिंदी, Hinglish</string>
+    <string name="search">Search</string>
+    <string name="speak">Pronounce</string>
+    <string name="copy">Copy</string>
+    <string name="finding">Finding the meaning…</string>
+    <string name="label_meaning">Meaning</string>
+    <string name="label_hindi">हिंदी में</string>
+    <string name="label_hindi_roman">Hindi mein</string>
+    <string name="label_example">Example</string>
+    <string name="label_similar">Similar</string>
+    <string name="paste_chip">Paste copied text</string>
+    <string name="open_settings">Open Arth settings</string>
+    <string name="try_again">Try again</string>
+
+    <!-- Bubble -->
+    <string name="bubble_description">Arth: look up a word</string>
+    <string name="bubble_notif_title">Arth bubble is on</string>
+    <string name="bubble_notif_text">Tap the bubble in any app to look up a word</string>
+    <string name="hide_bubble">Hide bubble</string>
+    <string name="bubble_off_toast">Bubble turned off. Turn it on again from the Arth app.</string>
+
+    <!-- Setup screen -->
+    <string name="main_title">अर्थ Arth</string>
+    <string name="main_subtitle">Meaning of any word in one tap, in simple English and Hindi. Without leaving your app.</string>
+    <string name="try_hint">Try it: type a word or phrase</string>
+
+    <string name="key_title">Claude API key</string>
+    <string name="key_body">Arth uses Claude (the fast Haiku model) to write short, clear meanings. Paste your API key once. Words you have looked up before are saved on the phone and open instantly, even offline.</string>
+    <string name="key_missing">No key yet. Paste it below.</string>
+    <string name="key_saved">✓ Key saved (ends in %1$s)</string>
+    <string name="key_hint">sk-ant-…</string>
+    <string name="save">Save</string>
+    <string name="get_key">Get a key</string>
+
+    <string name="select_title">1 · Select any word</string>
+    <string name="select_body">In any app (Chrome, WhatsApp, news, PDFs), long-press a word to select it, then tap \"Meaning\" in the menu that pops up. If you don\'t see it, tap ⋮ in that menu.</string>
+    <string name="select_status">✓ Always on. Nothing to set up.</string>
+
+    <string name="bubble_title">2 · Floating bubble</string>
+    <string name="bubble_body">A small अ bubble floats over every app. Watching YouTube and heard a word? Tap the bubble, type it, done. Drag it to move. Long-press it to turn it off.</string>
+    <string name="bubble_needs_permission">Needs permission: \"Display over other apps\"</string>
+    <string name="bubble_on">✓ Bubble is on</string>
+    <string name="bubble_off">Bubble is off</string>
+    <string name="bubble_btn_permission">Allow display over apps</string>
+    <string name="bubble_btn_on">Turn bubble on</string>
+    <string name="bubble_btn_off">Turn bubble off</string>
+
+    <string name="a11y_title">3 · Special gesture</string>
+    <string name="a11y_body">Open Arth from anywhere without a bubble on screen.\n\n1. Tap \"Open Accessibility settings\" and find \"Arth gesture\" (sometimes under Installed apps or Downloaded apps).\n2. Turn on \"Arth gesture shortcut\" and pick how to trigger it: hold both volume keys, or the accessibility button / two-finger swipe up.\n3. Select a word in any app and do the gesture: the meaning pops up. With nothing selected, the search box opens.\n\nGreyed out or \"restricted setting\"? Tap \"App info\", then ⋮ (top right) → \"Allow restricted settings\", and try again.</string>
+    <string name="a11y_on">✓ Gesture is on</string>
+    <string name="a11y_off">Gesture is off</string>
+    <string name="a11y_btn">Open Accessibility settings</string>
+    <string name="app_info_btn">App info</string>
+
+    <string name="tile_title">4 · Quick Settings tile</string>
+    <string name="tile_body">Swipe down from the top of the screen and tap \"Meaning\" to open the search box.</string>
+    <string name="tile_btn_add">Add the tile</string>
+    <string name="tile_btn_how">How to add it</string>
+    <string name="tile_help">Swipe down twice from the top of the screen, tap the pencil (Edit) icon, and drag the \"Meaning\" tile up into your tiles.</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="hinglish_switch">Show Hindi in English letters (Hinglish)</string>
+    <string name="model_label">Claude model</string>
+    <string name="clear_history">Clear saved words</string>
+    <string name="recent_title">Recent</string>
+</resources>

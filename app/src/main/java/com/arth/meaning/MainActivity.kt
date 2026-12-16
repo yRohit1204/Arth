@@ -1,0 +1,320 @@
+package com.arth.meaning
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.StatusBarManager
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.Button
+import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import java.util.concurrent.Executors
+
+/** Setup screen: API key, turning on the bubble / gesture / tile, settings, recent words. */
+class MainActivity : Activity() {
+
+    private val main = Handler(Looper.getMainLooper())
+    private val io = Executors.newSingleThreadExecutor()
+
+    private lateinit var tryInput: EditText
+    private lateinit var keyInput: EditText
+    private lateinit var keyStatus: TextView
+    private lateinit var bubbleStatus: TextView
+    private lateinit var bubbleBtn: Button
+    private lateinit var a11yStatus: TextView
+    private lateinit var tileBtn: Button
+    private lateinit var modelInput: EditText
+    private lateinit var recentTitle: TextView
+    private lateinit var recentList: LinearLayout
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        tryInput = view(R.id.tryInput)
+        keyInput = view(R.id.keyInput)
+        keyStatus = view(R.id.keyStatus)
+        bubbleStatus = view(R.id.bubbleStatus)
+        bubbleBtn = view(R.id.bubbleBtn)
+        a11yStatus = view(R.id.a11yStatus)
+        tileBtn = view(R.id.tileBtn)
+        modelInput = view(R.id.modelInput)
+        recentTitle = view(R.id.recentTitle)
+        recentList = view(R.id.recentList)
+
+        // Try it
+        view<ImageButton>(R.id.tryBtn).setOnClickListener { openLookup(tryInput.text.toString()) }
+        tryInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                openLookup(tryInput.text.toString())
+                true
+            } else {
+                false
+            }
+        }
+
+        // API key
+        keyInput.setText(Prefs.apiKey(this))
+        view<Button>(R.id.saveKeyBtn).setOnClickListener {
+            val key = keyInput.text.toString().trim()
+            Prefs.setApiKey(this, key)
+            hideKeyboard()
+            toast(if (key.isEmpty()) "Key removed" else "Saved. You're ready!")
+            refresh()
+        }
+        view<Button>(R.id.getKeyBtn).setOnClickListener {
+            openUrl("https://console.anthropic.com/settings/keys")
+        }
+
+        // Bubble
+        bubbleBtn.setOnClickListener { onBubbleButton() }
+
+        // Gesture
+        view<Button>(R.id.a11yBtn).setOnClickListener {
+            startActivitySafely(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        view<Button>(R.id.appInfoBtn).setOnClickListener {
+            startActivitySafely(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+            )
+        }
+
+        // Tile
+        tileBtn.setOnClickListener { onTileButton() }
+
+        // Settings
+        val hinglishSwitch = view<Switch>(R.id.hinglishSwitch)
+        hinglishSwitch.isChecked = Prefs.hinglish(this)
+        hinglishSwitch.setOnCheckedChangeListener { _, checked -> Prefs.setHinglish(this, checked) }
+
+        modelInput.setText(Prefs.model(this))
+        view<Button>(R.id.saveModelBtn).setOnClickListener {
+            Prefs.setModel(this, modelInput.text.toString().ifBlank { Prefs.DEFAULT_MODEL })
+            modelInput.setText(Prefs.model(this))
+            hideKeyboard()
+            toast("Model saved")
+        }
+        view<Button>(R.id.clearBtn).setOnClickListener {
+            val app = applicationContext
+            io.execute {
+                MeaningStore.clear(app)
+                main.post {
+                    toast("History cleared")
+                    loadRecent()
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Coming back from the "Display over other apps" screen: start the bubble if allowed now.
+        if (Prefs.bubbleWanted(this) && Settings.canDrawOverlays(this) && !BubbleService.isRunning) {
+            BubbleService.start(this)
+            main.postDelayed({ refresh() }, 400)
+        }
+        refresh()
+    }
+
+    private fun refresh() {
+        val key = Prefs.apiKey(this)
+        keyStatus.text = if (key.isEmpty()) {
+            getString(R.string.key_missing)
+        } else {
+            getString(R.string.key_saved, key.takeLast(4))
+        }
+
+        val canDraw = Settings.canDrawOverlays(this)
+        val running = BubbleService.isRunning
+        bubbleStatus.text = getString(
+            when {
+                !canDraw -> R.string.bubble_needs_permission
+                running -> R.string.bubble_on
+                else -> R.string.bubble_off
+            }
+        )
+        bubbleBtn.text = getString(
+            when {
+                !canDraw -> R.string.bubble_btn_permission
+                running -> R.string.bubble_btn_off
+                else -> R.string.bubble_btn_on
+            }
+        )
+
+        a11yStatus.text = getString(if (a11yEnabled()) R.string.a11y_on else R.string.a11y_off)
+        tileBtn.text = getString(if (Build.VERSION.SDK_INT >= 33) R.string.tile_btn_add else R.string.tile_btn_how)
+
+        loadRecent()
+    }
+
+    // ---------- Bubble ----------
+
+    private fun onBubbleButton() {
+        if (!Settings.canDrawOverlays(this)) {
+            Prefs.setBubbleWanted(this, true)
+            toast("Turn on \"Allow display over other apps\" for Arth, then come back")
+            startActivitySafely(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+            )
+            return
+        }
+        if (BubbleService.isRunning) {
+            Prefs.setBubbleWanted(this, false)
+            BubbleService.stop()
+        } else {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                // Optional: lets the "Hide bubble" notification show. The bubble works either way.
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            }
+            Prefs.setBubbleWanted(this, true)
+            BubbleService.start(this)
+        }
+        main.postDelayed({ refresh() }, 400)
+    }
+
+    // ---------- Gesture (accessibility) ----------
+
+    private fun a11yEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(
+            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+        val me = ComponentName(this, ArthAccessibilityService::class.java)
+        val splitter = TextUtils.SimpleStringSplitter(':')
+        splitter.setString(enabled)
+        while (splitter.hasNext()) {
+            if (ComponentName.unflattenFromString(splitter.next()) == me) return true
+        }
+        return false
+    }
+
+    // ---------- Quick Settings tile ----------
+
+    private fun onTileButton() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            val sbm = getSystemService(StatusBarManager::class.java)
+            if (sbm == null) {
+                showTileHelp()
+                return
+            }
+            sbm.requestAddTileService(
+                ComponentName(this, ArthTileService::class.java),
+                getString(R.string.tile_label),
+                Icon.createWithResource(this, R.drawable.ic_tile),
+                mainExecutor
+            ) { result ->
+                when (result) {
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ->
+                        toast("Tile added. Swipe down from the top to use it.")
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED ->
+                        toast("The tile is already in your Quick Settings.")
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> Unit
+                    else -> showTileHelp()
+                }
+            }
+        } else {
+            showTileHelp()
+        }
+    }
+
+    private fun showTileHelp() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.tile_title)
+            .setMessage(R.string.tile_help)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    // ---------- Recent words ----------
+
+    private fun loadRecent() {
+        val app = applicationContext
+        io.execute {
+            val items = try {
+                MeaningStore.recent(app, 25)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            main.post {
+                if (isFinishing || isDestroyed) return@post
+                recentList.removeAllViews()
+                recentTitle.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+                for (m in items) recentList.addView(recentRow(m))
+            }
+        }
+    }
+
+    private fun recentRow(m: Meaning): View {
+        val d = resources.displayMetrics.density
+        val ripple = TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, (10 * d).toInt(), 0, (10 * d).toInt())
+            setBackgroundResource(ripple.resourceId)
+            isClickable = true
+            setOnClickListener { openLookup(m.term) }
+            addView(TextView(this@MainActivity).apply {
+                text = m.term
+                textSize = 16f
+                setTextColor(getColor(R.color.text_primary))
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = listOf(m.meaningEn, m.meaningHi).filter { it.isNotBlank() }.joinToString("  •  ")
+                textSize = 14f
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(getColor(R.color.text_secondary))
+            })
+        }
+    }
+
+    // ---------- Helpers ----------
+
+    private fun openLookup(text: String) {
+        val i = Intent(this, LookupActivity::class.java)
+        if (text.isNotBlank()) i.putExtra(LookupActivity.EXTRA_QUERY, text.trim())
+        startActivity(i)
+    }
+
+    private fun openUrl(url: String) = startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+
+    private fun startActivitySafely(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            toast("Couldn't open that screen on this phone")
+        }
+    }
+
+    private fun hideKeyboard() {
+        val v = currentFocus ?: return
+        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(v.windowToken, 0)
+        v.clearFocus()
+    }
+
+    /** findViewById that fails loudly if the layout and the code ever disagree. */
+    private fun <T : View> view(id: Int): T = checkNotNull(findViewById<T>(id)) { "View not found: $id" }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+}
