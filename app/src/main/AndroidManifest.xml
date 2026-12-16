@@ -84,7 +84,13 @@
             </intent-filter>
         </service>
 
-        <!-- Gesture: accessibility shortcut (hold both volume keys / accessibility button) -->
+        <!--
+            GESTURE (volume keys / accessibility button) is switched OFF for now.
+            Google Play Protect in India blocks installing apps from a browser or
+            file manager when they declare an accessibility service. To turn the
+            gesture back on, put this block back (outside the comment), and remove
+            android:visibility="gone" from @id/gestureSection in activity_main.xml.
+
         <service
             android:name=".ArthAccessibilityService"
             android:exported="true"
@@ -97,6 +103,7 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_config" />
         </service>
+        -->
 
         <receiver
             android:name=".BootReceiver"

@@ -138,8 +138,11 @@
                 android:text="@string/bubble_btn_on" />
         </LinearLayout>
 
-        <!-- 3. Gesture -->
-        <LinearLayout style="@style/Arth.Section">
+        <!-- 3. Gesture: hidden while the accessibility service is off (see AndroidManifest.xml) -->
+        <LinearLayout
+            android:id="@+id/gestureSection"
+            style="@style/Arth.Section"
+            android:visibility="gone">
 
             <TextView
                 style="@style/Arth.SectionTitle"

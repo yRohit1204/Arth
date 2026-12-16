@@ -65,7 +65,7 @@
     <string name="a11y_btn">Open Accessibility settings</string>
     <string name="app_info_btn">App info</string>
 
-    <string name="tile_title">4 · Quick Settings tile</string>
+    <string name="tile_title">3 · Quick Settings tile</string>
     <string name="tile_body">Swipe down from the top of the screen and tap \"Meaning\" to open the search box.</string>
     <string name="tile_btn_add">Add the tile</string>
     <string name="tile_btn_how">How to add it</string>

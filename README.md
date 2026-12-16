@@ -10,14 +10,13 @@ For example, if you select **procrastinate**, a card slides up over your app sho
 > **Example:** Stop procrastinating, exams are next week!
 > **Similar:** delay, put off
 
-## Four ways to open it
+## Three ways to open it
 
 | Way | How | Best for |
 |---|---|---|
 | **1. Select text** | Long-press a word in any app → tap **Meaning** in the menu (sometimes under ⋮) | Reading: Chrome, news, WhatsApp, PDFs |
 | **2. Floating bubble** | Tap the small **अ** bubble that floats over every app, then type | YouTube and videos, where you can't select text |
-| **3. Special gesture** | Hold **both volume keys** (or the accessibility button / two-finger swipe up). If a word is selected, its meaning shows at once | Opening it quickly with no bubble on screen |
-| **4. Quick Settings tile** | Swipe down from the top → tap **Meaning** | When the bubble is off |
+| **3. Quick Settings tile** | Swipe down from the top → tap **Meaning** | When the bubble is off |
 
 You can type in English, Hindi (हिंदी), or Hinglish ("jugaad", "kya matlab hai gaslighting"). Spelling mistakes are fixed for you. Every word you look up is saved on the phone, so it opens instantly and offline the next time. Tap 🔊 to hear the pronunciation.
 
@@ -48,13 +47,20 @@ You can type in English, Hindi (हिंदी), or Hinglish ("jugaad", "kya ma
 Open **Arth**:
 1. **Paste your API key** → *Save*.
 2. **Turn bubble on** → allow *Display over other apps* → come back.
-3. (Optional) **Special gesture** → *Open Accessibility settings* → **Arth gesture** → turn on its **shortcut** and choose *hold volume keys* or *accessibility button*.
-   - Greyed out or "Restricted setting"? Tap **App info** in Arth → **⋮** (top right) → **Allow restricted settings**, then try again. Android does this for every app installed outside the Play Store.
-4. (Optional) **Add the tile** to Quick Settings.
+3. (Optional) **Add the tile** to Quick Settings.
 
 Then test it: open Chrome, long-press any word, and tap **Meaning**.
 
 ---
+
+## The volume-key gesture (switched off for now)
+
+The code for a "special gesture" (hold both volume keys, or the accessibility button, to look up the selected word) is in `ArthAccessibilityService.kt`, but it is **turned off**. In India, Google Play Protect blocks installing an app from a browser or file manager if the app declares an accessibility service. To turn it back on:
+
+1. In `AndroidManifest.xml`, move the `ArthAccessibilityService` `<service>` block out of the comment.
+2. In `res/layout/activity_main.xml`, delete `android:visibility="gone"` from `@id/gestureSection`.
+3. Install it over USB from Android Studio (not blocked), or turn off Play Protect scanning while you install.
+4. In Android settings: *Accessibility → Arth gesture → shortcut*. If it's greyed out: *App info → ⋮ → Allow restricted settings*.
 
 ## Phone-specific tips (Xiaomi / Redmi / POCO / Realme / Oppo / Vivo)
 
@@ -67,7 +73,6 @@ These phones block apps more aggressively than stock Android:
 
 - Your API key stays in the app's private storage on your phone.
 - A word is sent to Claude **only** when you look it up. Nothing else leaves the phone.
-- The gesture service only reads text you have **selected**, ignores password fields, and keeps nothing.
 
 ## Changing how answers look
 
@@ -79,13 +84,13 @@ Everything about the answer style lives in **`Prompt`** inside `app/src/main/jav
 
 ```
 app/src/main/
-├── AndroidManifest.xml            entry points: text menu, share, bubble, tile, gesture
+├── AndroidManifest.xml            entry points: text menu, share, bubble, tile (gesture off)
 ├── java/com/arth/meaning/
 │   ├── LookupActivity.kt          the floating meaning card
 │   ├── MeaningClient.kt           calls Claude + the prompt (edit answer style here)
 │   ├── Meaning.kt                 result model + on-phone cache / recent words
 │   ├── BubbleService.kt           the floating अ bubble
-│   ├── ArthAccessibilityService.kt  volume-key / accessibility-button gesture
+│   ├── ArthAccessibilityService.kt  volume-key gesture (off for now, see above)
 │   ├── ArthTileService.kt         Quick Settings tile
 │   ├── MainActivity.kt            setup screen
 │   ├── Prefs.kt                   settings
