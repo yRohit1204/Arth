@@ -22,11 +22,21 @@ You can type in English, Hindi (हिंदी), or Hinglish ("jugaad", "kya ma
 
 ---
 
-## 1. Get a Claude API key (5 minutes, once)
+## 1. Get a free Gemini API key (2 minutes, once)
 
-1. Go to **console.anthropic.com** and sign up.
-2. Add a little credit under **Billing**. $5 lasts a very long time: each lookup uses the cheap, fast **Claude Haiku 5.5** model and costs roughly **one paisa**.
-3. Under **API keys**, create a key and copy it (it starts with `sk-ant-`).
+Arth uses **Google Gemini** by default, with a free key:
+
+1. Open **aistudio.google.com/apikey** and sign in with your Google account.
+2. Tap **Create API key** and copy it (it starts with `AIza`). No card needed.
+3. In Arth, choose **Gemini (free)**, paste the key, and tap **Save**.
+
+Good to know about the free plan:
+- Google sets per-minute and per-day limits; you can see yours in AI Studio. The daily count resets at midnight US Pacific time (early afternoon in India). Words you've looked up before are saved on the phone and don't count.
+- On the free plan, Google may use what you send (the words you look up) to improve its products.
+- A Google One / Google AI Plus subscription does **not** include API access, so it can't be used here, but you don't need it.
+- The default model is `gemini-3.1-flash-lite`. If Google retires it, Arth automatically tries newer free Flash-Lite/Flash models. You can also type another model in Settings.
+
+**Optional, paid:** choose **Claude (paid)** in Arth and paste an Anthropic API key from console.anthropic.com instead. It uses Claude Haiku 5.5, about one paisa per new word.
 
 ## 2. Build and install the app
 
@@ -45,7 +55,7 @@ You can type in English, Hindi (हिंदी), or Hinglish ("jugaad", "kya ma
 ## 3. Set up on the phone (2 minutes)
 
 Open **Arth**:
-1. **Paste your API key** → *Save*.
+1. Choose **Gemini (free)**, **paste your key** → *Save*.
 2. **Turn bubble on** → allow *Display over other apps* → come back.
 3. (Optional) **Add the tile** to Quick Settings.
 
@@ -72,13 +82,13 @@ These phones block apps more aggressively than stock Android:
 ## Privacy
 
 - Your API key stays in the app's private storage on your phone.
-- A word is sent to Claude **only** when you look it up. Nothing else leaves the phone.
+- A word is sent to Gemini (or Claude) **only** when you look it up. Nothing else leaves the phone.
 
 ## Changing how answers look
 
-Everything about the answer style lives in **`Prompt`** inside `app/src/main/java/com/arth/meaning/MeaningClient.kt`. Edit the rules there (for example "meaning under 8 words" or "also give the Marathi meaning"), add the new field to `Meaning.kt` and `activity_lookup.xml`, then rebuild. In the app's **Settings** you can also:
+Everything about the answer style lives in **`Prompt`** inside `app/src/main/java/com/arth/meaning/MeaningClient.kt` (shared by Gemini and Claude). Edit the rules there (for example "meaning under 8 words" or "also give the Marathi meaning"), add the new field to `Meaning.kt` and `activity_lookup.xml`, then rebuild. In the app's **Settings** you can also:
 - switch Hindi to **Hinglish** (English letters), and
-- change the **model** (default `claude-haiku-5-5`).
+- change the **model** (defaults: `gemini-3.1-flash-lite`, or `claude-haiku-5-5` for Claude).
 
 ## Project map
 
@@ -87,7 +97,7 @@ app/src/main/
 ├── AndroidManifest.xml            entry points: text menu, share, bubble, tile (gesture off)
 ├── java/com/arth/meaning/
 │   ├── LookupActivity.kt          the floating meaning card
-│   ├── MeaningClient.kt           calls Claude + the prompt (edit answer style here)
+│   ├── MeaningClient.kt           calls Gemini (free) or Claude + the prompt (edit answer style here)
 │   ├── Meaning.kt                 result model + on-phone cache / recent words
 │   ├── BubbleService.kt           the floating अ bubble
 │   ├── ArthAccessibilityService.kt  volume-key gesture (off for now, see above)

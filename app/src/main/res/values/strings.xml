@@ -37,11 +37,15 @@
     <string name="main_subtitle">Meaning of any word in one tap, in simple English and Hindi. Without leaving your app.</string>
     <string name="try_hint">Try it: type a word or phrase</string>
 
-    <string name="key_title">Claude API key</string>
-    <string name="key_body">Arth uses Claude (the fast Haiku model) to write short, clear meanings. Paste your API key once. Words you have looked up before are saved on the phone and open instantly, even offline.</string>
+    <string name="key_title">AI that writes the meanings</string>
+    <string name="provider_gemini">Gemini (free)</string>
+    <string name="provider_claude">Claude (paid)</string>
+    <string name="key_body_gemini">Free. Get a key from Google AI Studio with your Google account: tap \"Get a key\", then \"Create API key\", and paste it here. No card needed. Google has a daily free limit, and words you have looked up before are saved on the phone, so they open instantly and don\'t use it.</string>
+    <string name="key_body_claude">Uses Claude (the fast Haiku model) with your Anthropic API key. Costs about a paisa per new word. Words you have looked up before are saved on the phone and open instantly, even offline.</string>
     <string name="key_missing">No key yet. Paste it below.</string>
     <string name="key_saved">✓ Key saved (ends in %1$s)</string>
-    <string name="key_hint">sk-ant-…</string>
+    <string name="key_hint_gemini">AIza…</string>
+    <string name="key_hint_claude">sk-ant-…</string>
     <string name="save">Save</string>
     <string name="get_key">Get a key</string>
 
@@ -73,7 +77,8 @@
 
     <string name="settings_title">Settings</string>
     <string name="hinglish_switch">Show Hindi in English letters (Hinglish)</string>
-    <string name="model_label">Claude model</string>
+    <string name="model_label_gemini">Gemini model (leave empty for the default)</string>
+    <string name="model_label_claude">Claude model (leave empty for the default)</string>
     <string name="clear_history">Clear saved words</string>
     <string name="recent_title">Recent</string>
 </resources>

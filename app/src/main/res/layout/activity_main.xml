@@ -62,16 +62,45 @@
                 android:tint="@color/accent" />
         </LinearLayout>
 
-        <!-- API key -->
+        <!-- AI service + key -->
         <LinearLayout style="@style/Arth.Section">
 
             <TextView
                 style="@style/Arth.SectionTitle"
                 android:text="@string/key_title" />
 
+            <RadioGroup
+                android:id="@+id/providerGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/providerGemini"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="44dp"
+                    android:text="@string/provider_gemini"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp" />
+
+                <RadioButton
+                    android:id="@+id/providerClaude"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="44dp"
+                    android:text="@string/provider_claude"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp" />
+            </RadioGroup>
+
             <TextView
+                android:id="@+id/keyBody"
                 style="@style/Arth.Body"
-                android:text="@string/key_body" />
+                android:text="@string/key_body_gemini" />
 
             <TextView
                 android:id="@+id/keyStatus"
@@ -80,7 +109,7 @@
             <EditText
                 android:id="@+id/keyInput"
                 style="@style/Arth.Input"
-                android:hint="@string/key_hint"
+                android:hint="@string/key_hint_gemini"
                 android:inputType="textPassword" />
 
             <LinearLayout
@@ -204,9 +233,10 @@
                 android:textSize="15sp" />
 
             <TextView
+                android:id="@+id/modelLabel"
                 style="@style/Arth.Body"
                 android:layout_marginTop="12dp"
-                android:text="@string/model_label" />
+                android:text="@string/model_label_gemini" />
 
             <EditText
                 android:id="@+id/modelInput"

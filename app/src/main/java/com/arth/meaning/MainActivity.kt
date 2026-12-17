@@ -23,6 +23,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -37,6 +38,8 @@ class MainActivity : Activity() {
     private lateinit var tryInput: EditText
     private lateinit var keyInput: EditText
     private lateinit var keyStatus: TextView
+    private lateinit var keyBody: TextView
+    private lateinit var modelLabel: TextView
     private lateinit var bubbleStatus: TextView
     private lateinit var bubbleBtn: Button
     private lateinit var a11yStatus: TextView
@@ -52,6 +55,8 @@ class MainActivity : Activity() {
         tryInput = view(R.id.tryInput)
         keyInput = view(R.id.keyInput)
         keyStatus = view(R.id.keyStatus)
+        keyBody = view(R.id.keyBody)
+        modelLabel = view(R.id.modelLabel)
         bubbleStatus = view(R.id.bubbleStatus)
         bubbleBtn = view(R.id.bubbleBtn)
         a11yStatus = view(R.id.a11yStatus)
@@ -71,17 +76,28 @@ class MainActivity : Activity() {
             }
         }
 
-        // API key
-        keyInput.setText(Prefs.apiKey(this))
+        // AI service: Gemini (free) or Claude (paid)
+        val providerGroup = view<RadioGroup>(R.id.providerGroup)
+        providerGroup.check(if (Prefs.provider(this) == Prefs.CLAUDE) R.id.providerClaude else R.id.providerGemini)
+        providerGroup.setOnCheckedChangeListener { _, checkedId ->
+            Prefs.setProvider(this, if (checkedId == R.id.providerClaude) Prefs.CLAUDE else Prefs.GEMINI)
+            showProviderFields()
+            refresh()
+        }
+        showProviderFields()
+
         view<Button>(R.id.saveKeyBtn).setOnClickListener {
             val key = keyInput.text.toString().trim()
-            Prefs.setApiKey(this, key)
+            Prefs.setKey(this, Prefs.provider(this), key)
             hideKeyboard()
             toast(if (key.isEmpty()) "Key removed" else "Saved. You're ready!")
             refresh()
         }
         view<Button>(R.id.getKeyBtn).setOnClickListener {
-            openUrl("https://console.anthropic.com/settings/keys")
+            openUrl(
+                if (Prefs.provider(this) == Prefs.CLAUDE) "https://console.anthropic.com/settings/keys"
+                else "https://aistudio.google.com/apikey"
+            )
         }
 
         // Bubble
@@ -105,10 +121,10 @@ class MainActivity : Activity() {
         hinglishSwitch.isChecked = Prefs.hinglish(this)
         hinglishSwitch.setOnCheckedChangeListener { _, checked -> Prefs.setHinglish(this, checked) }
 
-        modelInput.setText(Prefs.model(this))
         view<Button>(R.id.saveModelBtn).setOnClickListener {
-            Prefs.setModel(this, modelInput.text.toString().ifBlank { Prefs.DEFAULT_MODEL })
-            modelInput.setText(Prefs.model(this))
+            val provider = Prefs.provider(this)
+            Prefs.setModel(this, provider, modelInput.text.toString()) // empty = default
+            modelInput.setText(Prefs.model(this, provider))
             hideKeyboard()
             toast("Model saved")
         }
@@ -134,8 +150,18 @@ class MainActivity : Activity() {
         refresh()
     }
 
+    /** Key box, hint, help text and model box follow the chosen AI service. */
+    private fun showProviderFields() {
+        val gemini = Prefs.provider(this) == Prefs.GEMINI
+        keyInput.setText(Prefs.key(this))
+        keyInput.hint = getString(if (gemini) R.string.key_hint_gemini else R.string.key_hint_claude)
+        keyBody.text = getString(if (gemini) R.string.key_body_gemini else R.string.key_body_claude)
+        modelLabel.text = getString(if (gemini) R.string.model_label_gemini else R.string.model_label_claude)
+        modelInput.setText(Prefs.model(this))
+    }
+
     private fun refresh() {
-        val key = Prefs.apiKey(this)
+        val key = Prefs.key(this)
         keyStatus.text = if (key.isEmpty()) {
             getString(R.string.key_missing)
         } else {
