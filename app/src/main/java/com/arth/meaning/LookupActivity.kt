@@ -1,9 +1,11 @@
 package com.arth.meaning
 
 import android.app.Activity
+import android.app.SearchManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -30,8 +32,11 @@ import java.util.concurrent.Executors
  * The floating meaning card. It's a see-through activity, so it sits on top of
  * whatever app you were using; tap outside the card or press Back to go back.
  *
- * Opened from: the text-selection menu, Share, the bubble, the Quick Settings
- * tile, or the accessibility gesture.
+ * Opened from: the text-selection menu ("Arth" or "Web search"), Share, the
+ * L gesture or bubble, the Quick Settings tile, or the home-screen shortcut.
+ *
+ * Opened with no text (gesture, tile, shortcut)? If you copied something in
+ * the last 90 seconds, Arth looks that up straight away.
  */
 class LookupActivity : Activity() {
 
@@ -60,6 +65,7 @@ class LookupActivity : Activity() {
     private var lastQuery = ""
     private var requestId = 0
     private var wantKeyboard = false
+    private var tryClipboard = false
     private var cardBasePaddingBottom = 0
 
     private var tts: TextToSpeech? = null
@@ -103,6 +109,7 @@ class LookupActivity : Activity() {
         }
         view<ImageButton>(R.id.speakBtn).setOnClickListener { speak() }
         view<ImageButton>(R.id.copyBtn).setOnClickListener { copy() }
+        view<ImageButton>(R.id.webBtn).setOnClickListener { searchWeb() }
 
         animateIn()
         handleIntent(intent)
@@ -116,12 +123,12 @@ class LookupActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        BubbleService.setPopupShowing(true)   // hide the bubble while the card is open
+        FloatingService.setPopupShowing(true)   // hide the bubble/strip while the card is open
     }
 
     override fun onStop() {
         super.onStop()
-        BubbleService.setPopupShowing(false)
+        FloatingService.setPopupShowing(false)
         // Leaving the card (Home, another app) closes it, like a real popup.
         if (!isChangingConfigurations) finish()
     }
@@ -135,7 +142,11 @@ class LookupActivity : Activity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) return
-        // The clipboard can only be checked while our window has focus (Android 10+).
+        // The clipboard can only be read while our window has focus (Android 10+).
+        if (tryClipboard) {
+            tryClipboard = false
+            if (lookUpFreshClipboard()) return
+        }
         if (result.visibility != View.VISIBLE && loading.visibility != View.VISIBLE) loadChips()
         if (wantKeyboard) {
             wantKeyboard = false
@@ -149,11 +160,13 @@ class LookupActivity : Activity() {
         val text = when (i.action) {
             Intent.ACTION_PROCESS_TEXT -> i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             Intent.ACTION_SEND -> i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            Intent.ACTION_WEB_SEARCH -> i.getStringExtra(SearchManager.QUERY)
             else -> i.getStringExtra(EXTRA_QUERY)
         }.orEmpty().trim()
 
         if (text.isEmpty() || looksLikeLink(text)) {
             if (text.isNotEmpty()) toast("That's a link. Type the word you heard instead.")
+            tryClipboard = text.isEmpty()
             showIdle()
             return
         }
@@ -173,6 +186,7 @@ class LookupActivity : Activity() {
             return
         }
         lastQuery = q
+        wantKeyboard = false
         hideKeyboard()
         val id = ++requestId
         showLoading()
@@ -332,6 +346,49 @@ class LookupActivity : Activity() {
         val q = text.take(300)
         input.setText(q)
         search(q)
+    }
+
+    /**
+     * If something short was copied in the last 90 seconds (and not already looked up
+     * this way), look it up at once: select → Copy → draw L = meaning, no typing.
+     */
+    private fun lookUpFreshClipboard(): Boolean = try {
+        val cm = getSystemService(ClipboardManager::class.java)
+        val desc = cm?.primaryClipDescription
+        val stamp = desc?.timestamp ?: 0L
+        val fresh = stamp > 0 && System.currentTimeMillis() - stamp in 0..90_000
+        if (cm == null || desc == null || !desc.hasMimeType("text/*") || !fresh || stamp == Prefs.lastAutoClip(this)) {
+            false
+        } else {
+            val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)
+                ?.toString()?.trim().orEmpty()
+            val words = text.split(Regex("\\s+")).size
+            if (text.isEmpty() || text.length > 120 || words > 12 || looksLikeLink(text)) {
+                false
+            } else {
+                Prefs.setLastAutoClip(this, stamp)
+                input.setText(text)
+                search(text)
+                true
+            }
+        }
+    } catch (_: Exception) {
+        false
+    }
+
+    /** For when you really wanted a web search: opens Google in the browser. */
+    private fun searchWeb() {
+        val q = current?.term?.ifBlank { null } ?: input.text.toString().trim().ifEmpty { lastQuery }
+        if (q.isBlank()) return
+        try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q)))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            finish()
+        } catch (_: Exception) {
+            toast("No browser found")
+        }
     }
 
     // ---------- Pronounce + copy ----------

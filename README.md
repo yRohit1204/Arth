@@ -10,13 +10,18 @@ For example, if you select **procrastinate**, a card slides up over your app sho
 > **Example:** Stop procrastinating, exams are next week!
 > **Similar:** delay, put off
 
-## Three ways to open it
+## Ways to open it
 
 | Way | How | Best for |
 |---|---|---|
-| **1. Select text** | Long-press a word in any app → tap **Meaning** in the menu (sometimes under ⋮) | Reading: Chrome, news, WhatsApp, PDFs |
-| **2. Floating bubble** | Tap the small **अ** bubble that floats over every app, then type | YouTube and videos, where you can't select text |
-| **3. Quick Settings tile** | Swipe down from the top → tap **Meaning** | When the bubble is off |
+| **1. Select text** | Long-press a word in any app → tap **Arth** in the menu (sometimes under ⋮) | Reading: Chrome, news, WhatsApp, PDFs |
+| **…or "Web search"** | In apps whose menu has **Web search**: tap it once, pick **Arth → Always**. From then on it opens Arth | One tap, right in the menu |
+| **2. Draw an L** | Finger on the **left edge** (upper half), slide **down**, then **right**. Nothing is shown on screen | YouTube and videos, and anywhere else |
+| **Copy + L** | Select a word → **Copy** → draw the L: the meaning shows straight away (works for anything copied in the last 90 s) | The fastest way in any app |
+| **3. Quick Settings tile** | Swipe down from the top → tap **Meaning** | |
+| **4. Home-screen shortcut** | Long-press the **अ** app icon → **Look up a word** | |
+
+The floating **अ bubble** is still there as an option if you prefer it, and the L can be drawn from the right edge instead (mirrored).
 
 You can type in English, Hindi (हिंदी), or Hinglish ("jugaad", "kya matlab hai gaslighting"). Spelling mistakes are fixed for you. Every word you look up is saved on the phone, so it opens instantly and offline the next time. Tap 🔊 to hear the pronunciation.
 
@@ -50,16 +55,17 @@ Good to know about the free plan:
 2. Open the repo's **Actions** tab. The **Build APK** run starts by itself and takes about 3–5 minutes.
 3. Open the finished run, download **Arth-apk** under *Artifacts*, unzip it, and open `app-debug.apk` on your phone. Allow "Install unknown apps" for your browser or file manager when Android asks.
 
-> Each cloud build is signed with a new debug key. To install a newer build over an old one, uninstall the old one first.
+> Every build is signed with the same key (`app/arth-debug.keystore`) and gets a higher version number, so a new APK installs **as an update** over the old one and keeps your settings. It's a debug key for personal use; make your own private key if you ever publish the app.
 
 ## 3. Set up on the phone (2 minutes)
 
 Open **Arth**:
 1. Choose **Gemini (free)**, **paste your key** → *Save*.
-2. **Turn bubble on** → allow *Display over other apps* → come back.
+2. Under **Open Arth from anywhere**, tap **Turn on** → allow *Display over other apps* → come back.
+   - Android says **"App was denied access"**? Tap **App info** in Arth → **⋮** (top right) → **Allow restricted settings**, then try again. Android does this for apps installed outside the Play Store.
 3. (Optional) **Add the tile** to Quick Settings.
 
-Then test it: open Chrome, long-press any word, and tap **Meaning**.
+Then test it: long-press any word in an app and tap **Arth**, or copy a word and draw an L from the left edge.
 
 ---
 
@@ -70,19 +76,27 @@ The code for a "special gesture" (hold both volume keys, or the accessibility bu
 1. In `AndroidManifest.xml`, move the `ArthAccessibilityService` `<service>` block out of the comment.
 2. In `res/layout/activity_main.xml`, delete `android:visibility="gone"` from `@id/gestureSection`.
 3. Install it over USB from Android Studio (not blocked), or turn off Play Protect scanning while you install.
-4. In Android settings: *Accessibility → Arth gesture → shortcut*. If it's greyed out: *App info → ⋮ → Allow restricted settings*.
+4. In Android settings: *Accessibility → Arth volume-key shortcut → shortcut*. If it's greyed out: *App info → ⋮ → Allow restricted settings*.
 
 ## Phone-specific tips (Xiaomi / Redmi / POCO / Realme / Oppo / Vivo)
 
 These phones block apps more aggressively than stock Android:
-- **Bubble tap does nothing?** Go to *App info → Other permissions* and turn on **"Display pop-up windows while running in the background"**. Also check **"Display pop-up window"**.
-- **Bubble disappears after a while?** Go to *App info → Battery* and set it to **No restrictions**, and turn on **Autostart**.
-- **"Meaning" missing in an app's menu?** Some apps (Instagram, some games) hide the text menu. Use the bubble or the gesture there.
+- **L gesture (or bubble) does nothing?** Go to *App info → Other permissions* and turn on **"Display pop-up windows while running in the background"**. Also check **"Display pop-up window"**.
+- **Gesture stops working after a while?** Go to *App info → Battery* and set it to **No restrictions**, and turn on **Autostart**.
+- **"Arth" missing in an app's menu?** Some apps (Instagram, some games) hide the text menu. Copy the word and draw the L instead.
+- **Banking/UPI app warns about a "screen overlay"?** That's the invisible gesture strip. Turn it off from Arth's notification while you use that app.
 
 ## Privacy
 
 - Your API key stays in the app's private storage on your phone.
 - A word is sent to Gemini (or Claude) **only** when you look it up. Nothing else leaves the phone.
+
+## Tuning the L gesture
+
+In `FloatingService.kt`:
+- **Where the invisible strip is:** `addEdgeStrip()`: 18dp wide, from 16% down the screen, 36% of the screen tall (kept above the keyboard).
+- **How strict the L is:** `object LShape` at the bottom: minimum stroke length, allowed wobble, and time limit.
+- **Other shapes** (e.g. a "V" or a circle): write another `matches()` and call it from `LGestureListener`.
 
 ## Changing how answers look
 
@@ -94,17 +108,17 @@ Everything about the answer style lives in **`Prompt`** inside `app/src/main/jav
 
 ```
 app/src/main/
-├── AndroidManifest.xml            entry points: text menu, share, bubble, tile (gesture off)
+├── AndroidManifest.xml            entry points: text menu, Web search, share, L gesture, tile, shortcut
 ├── java/com/arth/meaning/
 │   ├── LookupActivity.kt          the floating meaning card
 │   ├── MeaningClient.kt           calls Gemini (free) or Claude + the prompt (edit answer style here)
 │   ├── Meaning.kt                 result model + on-phone cache / recent words
-│   ├── BubbleService.kt           the floating अ bubble
+│   ├── FloatingService.kt         invisible edge strip that recognises the L (or the अ bubble)
 │   ├── ArthAccessibilityService.kt  volume-key gesture (off for now, see above)
 │   ├── ArthTileService.kt         Quick Settings tile
 │   ├── MainActivity.kt            setup screen
 │   ├── Prefs.kt                   settings
-│   └── BootReceiver.kt            brings the bubble back after restart
+│   └── BootReceiver.kt            turns the gesture back on after a restart
 └── res/                           layouts, colours (light + dark), icons
 ```
 

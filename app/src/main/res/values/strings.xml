@@ -3,11 +3,11 @@
     <string name="app_name">Arth</string>
 
     <!-- Shown in other apps -->
-    <string name="menu_label">Meaning</string>
+    <string name="menu_label">Arth</string>
     <string name="share_label">Arth: Meaning</string>
     <string name="tile_label">Meaning</string>
     <string name="tile_subtitle">Look up a word</string>
-    <string name="a11y_label">Arth gesture</string>
+    <string name="a11y_label">Arth volume-key shortcut</string>
     <string name="a11y_description">Lets you open Arth from anywhere with the accessibility shortcut: hold both volume keys, tap the accessibility button, or swipe up with two fingers. If you have selected a word on screen, Arth shows its meaning straight away. Arth only reads text you have selected, ignores password fields, and never saves or sends anything on its own.</string>
 
     <!-- Lookup card -->
@@ -15,6 +15,9 @@
     <string name="search">Search</string>
     <string name="speak">Pronounce</string>
     <string name="copy">Copy</string>
+    <string name="search_web">Search the web</string>
+    <string name="shortcut_short">Look up</string>
+    <string name="shortcut_long">Look up a word</string>
     <string name="finding">Finding the meaning…</string>
     <string name="label_meaning">Meaning</string>
     <string name="label_hindi">हिंदी में</string>
@@ -25,12 +28,15 @@
     <string name="open_settings">Open Arth settings</string>
     <string name="try_again">Try again</string>
 
-    <!-- Bubble -->
+    <!-- Gesture / bubble -->
     <string name="bubble_description">Arth: look up a word</string>
-    <string name="bubble_notif_title">Arth bubble is on</string>
-    <string name="bubble_notif_text">Tap the bubble in any app to look up a word</string>
-    <string name="hide_bubble">Hide bubble</string>
+    <string name="edge_description">Arth gesture area</string>
     <string name="bubble_off_toast">Bubble turned off. Turn it on again from the Arth app.</string>
+    <string name="notif_title">Arth is ready</string>
+    <string name="notif_text_left">Draw an L from the left edge to look up a word</string>
+    <string name="notif_text_right">Draw a mirrored L from the right edge to look up a word</string>
+    <string name="notif_text_bubble">Tap the अ bubble in any app to look up a word</string>
+    <string name="notif_turn_off">Turn off</string>
 
     <!-- Setup screen -->
     <string name="main_title">अर्थ Arth</string>
@@ -50,19 +56,23 @@
     <string name="get_key">Get a key</string>
 
     <string name="select_title">1 · Select any word</string>
-    <string name="select_body">In any app (Chrome, WhatsApp, news, PDFs), long-press a word to select it, then tap \"Meaning\" in the menu that pops up. If you don\'t see it, tap ⋮ in that menu.</string>
+    <string name="select_body">In any app, long-press a word and tap \"Arth\" in the menu that pops up. In some apps it\'s under ⋮: Android puts other apps\' buttons after the app\'s own ones, and Arth can\'t move itself to the front.\n\nApps with a \"Web search\" button: tap it once, pick Arth and \"Always\". From then on \"Web search\" opens Arth (the 🌐 button in Arth still searches the web).</string>
     <string name="select_status">✓ Always on. Nothing to set up.</string>
 
-    <string name="bubble_title">2 · Floating bubble</string>
-    <string name="bubble_body">A small अ bubble floats over every app. Watching YouTube and heard a word? Tap the bubble, type it, done. Drag it to move. Long-press it to turn it off.</string>
-    <string name="bubble_needs_permission">Needs permission: \"Display over other apps\"</string>
-    <string name="bubble_on">✓ Bubble is on</string>
-    <string name="bubble_off">Bubble is off</string>
-    <string name="bubble_btn_permission">Allow display over apps</string>
-    <string name="bubble_btn_on">Turn bubble on</string>
-    <string name="bubble_btn_off">Turn bubble off</string>
+    <string name="floating_title">2 · Open Arth from anywhere</string>
+    <string name="floating_body">Nothing stays on your screen. Put one finger on the left edge of the screen (upper half), slide down, then slide right, like writing L. Arth opens.\n\nFastest: select a word → tap Copy → draw the L. Arth shows the meaning straight away.</string>
+    <string name="trigger_left">Draw L from the left edge</string>
+    <string name="trigger_right">Draw a mirrored L from the right edge</string>
+    <string name="trigger_bubble">Floating अ bubble (always visible)</string>
+    <string name="floating_needs_permission">Needs permission: \"Display over other apps\"</string>
+    <string name="floating_on">✓ On</string>
+    <string name="floating_off">Off</string>
+    <string name="floating_btn_permission">Allow display over apps</string>
+    <string name="floating_btn_on">Turn on</string>
+    <string name="floating_btn_off">Turn off</string>
+    <string name="floating_denied_help">Android says \"App was denied access\"? Tap App info → ⋮ (top right) → Allow restricted settings, then try again.</string>
 
-    <string name="a11y_title">3 · Special gesture</string>
+    <string name="a11y_title">Volume-key shortcut</string>
     <string name="a11y_body">Open Arth from anywhere without a bubble on screen.\n\n1. Tap \"Open Accessibility settings\" and find \"Arth gesture\" (sometimes under Installed apps or Downloaded apps).\n2. Turn on \"Arth gesture shortcut\" and pick how to trigger it: hold both volume keys, or the accessibility button / two-finger swipe up.\n3. Select a word in any app and do the gesture: the meaning pops up. With nothing selected, the search box opens.\n\nGreyed out or \"restricted setting\"? Tap \"App info\", then ⋮ (top right) → \"Allow restricted settings\", and try again.</string>
     <string name="a11y_on">✓ Gesture is on</string>
     <string name="a11y_off">Gesture is off</string>

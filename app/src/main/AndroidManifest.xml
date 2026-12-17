@@ -2,12 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Floating bubble over other apps -->
+    <!-- Invisible gesture strip / bubble over other apps -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Bring the bubble back after the phone restarts -->
+    <!-- Turn the gesture back on after the phone restarts -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Needed on Android 11+ to reach the phone's text-to-speech engine (pronunciation) -->
@@ -34,6 +34,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Long-press the app icon -> "Look up a word" -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- The floating meaning card. Opens on top of whatever app you are in. -->
@@ -47,7 +51,9 @@
             android:theme="@style/Theme.Arth.Popup"
             android:windowSoftInputMode="adjustResize|stateHidden">
 
-            <!-- Select text in ANY app -> "Meaning" shows up in the selection menu -->
+            <!-- Select text in ANY app -> "Arth" shows up in the selection menu.
+                 Apps put third-party items after their own buttons; a short label
+                 gives it the best chance of fitting before the ⋮ overflow. -->
             <intent-filter android:label="@string/menu_label">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -60,16 +66,23 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+
+            <!-- "Web search" in the selection menu of many apps sends this.
+                 Choose Arth (Always) once and "Web search" opens Arth instead. -->
+            <intent-filter android:label="@string/share_label">
+                <action android:name="android.intent.action.WEB_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
-        <!-- Floating bubble -->
+        <!-- Invisible edge strip for the L gesture (or the floating bubble) -->
         <service
-            android:name=".BubbleService"
+            android:name=".FloatingService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Floating dictionary bubble shown over other apps" />
+                android:value="Gesture strip / bubble over other apps that opens a dictionary" />
         </service>
 
         <!-- Quick Settings tile -->

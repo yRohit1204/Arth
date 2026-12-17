@@ -146,25 +146,72 @@
                 android:text="@string/select_status" />
         </LinearLayout>
 
-        <!-- 2. Bubble -->
+        <!-- 2. Open from anywhere: invisible L gesture (default) or the bubble -->
         <LinearLayout style="@style/Arth.Section">
 
             <TextView
                 style="@style/Arth.SectionTitle"
-                android:text="@string/bubble_title" />
+                android:text="@string/floating_title" />
 
             <TextView
                 style="@style/Arth.Body"
-                android:text="@string/bubble_body" />
+                android:text="@string/floating_body" />
+
+            <RadioGroup
+                android:id="@+id/triggerGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/triggerLeft"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="44dp"
+                    android:text="@string/trigger_left"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp" />
+
+                <RadioButton
+                    android:id="@+id/triggerRight"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="44dp"
+                    android:text="@string/trigger_right"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp" />
+
+                <RadioButton
+                    android:id="@+id/triggerBubble"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="44dp"
+                    android:text="@string/trigger_bubble"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp" />
+            </RadioGroup>
 
             <TextView
-                android:id="@+id/bubbleStatus"
+                android:id="@+id/floatingStatus"
                 style="@style/Arth.Status" />
 
             <Button
-                android:id="@+id/bubbleBtn"
+                android:id="@+id/floatingBtn"
                 style="@style/Arth.Button"
-                android:text="@string/bubble_btn_on" />
+                android:text="@string/floating_btn_on" />
+
+            <TextView
+                style="@style/Arth.Body"
+                android:layout_marginTop="14dp"
+                android:text="@string/floating_denied_help"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/floatingAppInfoBtn"
+                style="@style/Arth.Button.Outline"
+                android:layout_marginTop="8dp"
+                android:text="@string/app_info_btn" />
         </LinearLayout>
 
         <!-- 3. Gesture: hidden while the accessibility service is off (see AndroidManifest.xml) -->

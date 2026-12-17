@@ -45,10 +45,28 @@ object Prefs {
     fun setHinglish(ctx: Context, value: Boolean) =
         sp(ctx).edit().putBoolean("hinglish", value).apply()
 
-    /** Whether the user wants the floating bubble on (restored after reboot). */
-    fun bubbleWanted(ctx: Context): Boolean = sp(ctx).getBoolean("bubble_wanted", false)
-    fun setBubbleWanted(ctx: Context, value: Boolean) =
+    // How to open Arth from any app: invisible L gesture on the left/right edge, or the bubble.
+    const val TRIGGER_LEFT = "edge_left"
+    const val TRIGGER_RIGHT = "edge_right"
+    const val TRIGGER_BUBBLE = "bubble"
+
+    fun trigger(ctx: Context): String =
+        when (val t = sp(ctx).getString("trigger", TRIGGER_LEFT)) {
+            TRIGGER_RIGHT, TRIGGER_BUBBLE -> t
+            else -> TRIGGER_LEFT
+        }
+    fun setTrigger(ctx: Context, value: String) =
+        sp(ctx).edit().putString("trigger", value).apply()
+
+    /** Whether the user wants the gesture/bubble on (restored after reboot). */
+    fun floatingWanted(ctx: Context): Boolean = sp(ctx).getBoolean("bubble_wanted", false)
+    fun setFloatingWanted(ctx: Context, value: Boolean) =
         sp(ctx).edit().putBoolean("bubble_wanted", value).apply()
+
+    /** Clipboard time of the last copied text Arth looked up by itself (so it isn't repeated). */
+    fun lastAutoClip(ctx: Context): Long = sp(ctx).getLong("last_auto_clip", 0L)
+    fun setLastAutoClip(ctx: Context, value: Long) =
+        sp(ctx).edit().putLong("last_auto_clip", value).apply()
 
     fun bubbleX(ctx: Context): Int = sp(ctx).getInt("bubble_x", -1)
     fun bubbleY(ctx: Context): Int = sp(ctx).getInt("bubble_y", -1)

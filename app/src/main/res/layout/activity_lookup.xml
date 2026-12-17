@@ -173,6 +173,15 @@
                             android:tint="@color/text_secondary" />
 
                         <ImageButton
+                            android:id="@+id/webBtn"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:background="?android:attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/search_web"
+                            android:src="@drawable/ic_web"
+                            android:tint="@color/text_secondary" />
+
+                        <ImageButton
                             android:id="@+id/copyBtn"
                             android:layout_width="44dp"
                             android:layout_height="44dp"

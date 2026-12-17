@@ -40,8 +40,8 @@ class MainActivity : Activity() {
     private lateinit var keyStatus: TextView
     private lateinit var keyBody: TextView
     private lateinit var modelLabel: TextView
-    private lateinit var bubbleStatus: TextView
-    private lateinit var bubbleBtn: Button
+    private lateinit var floatingStatus: TextView
+    private lateinit var floatingBtn: Button
     private lateinit var a11yStatus: TextView
     private lateinit var tileBtn: Button
     private lateinit var modelInput: EditText
@@ -57,8 +57,8 @@ class MainActivity : Activity() {
         keyStatus = view(R.id.keyStatus)
         keyBody = view(R.id.keyBody)
         modelLabel = view(R.id.modelLabel)
-        bubbleStatus = view(R.id.bubbleStatus)
-        bubbleBtn = view(R.id.bubbleBtn)
+        floatingStatus = view(R.id.floatingStatus)
+        floatingBtn = view(R.id.floatingBtn)
         a11yStatus = view(R.id.a11yStatus)
         tileBtn = view(R.id.tileBtn)
         modelInput = view(R.id.modelInput)
@@ -100,18 +100,35 @@ class MainActivity : Activity() {
             )
         }
 
-        // Bubble
-        bubbleBtn.setOnClickListener { onBubbleButton() }
+        // Open from anywhere: L gesture (left / right edge) or bubble
+        val triggerGroup = view<RadioGroup>(R.id.triggerGroup)
+        triggerGroup.check(
+            when (Prefs.trigger(this)) {
+                Prefs.TRIGGER_RIGHT -> R.id.triggerRight
+                Prefs.TRIGGER_BUBBLE -> R.id.triggerBubble
+                else -> R.id.triggerLeft
+            }
+        )
+        triggerGroup.setOnCheckedChangeListener { _, checkedId ->
+            Prefs.setTrigger(
+                this,
+                when (checkedId) {
+                    R.id.triggerRight -> Prefs.TRIGGER_RIGHT
+                    R.id.triggerBubble -> Prefs.TRIGGER_BUBBLE
+                    else -> Prefs.TRIGGER_LEFT
+                }
+            )
+            if (FloatingService.isRunning) FloatingService.start(this) // switch over right away
+            main.postDelayed({ refresh() }, 400)
+        }
+        floatingBtn.setOnClickListener { onFloatingButton() }
+        view<Button>(R.id.floatingAppInfoBtn).setOnClickListener { openAppInfo() }
 
         // Gesture
         view<Button>(R.id.a11yBtn).setOnClickListener {
             startActivitySafely(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
-        view<Button>(R.id.appInfoBtn).setOnClickListener {
-            startActivitySafely(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
-            )
-        }
+        view<Button>(R.id.appInfoBtn).setOnClickListener { openAppInfo() }
 
         // Tile
         tileBtn.setOnClickListener { onTileButton() }
@@ -142,9 +159,9 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        // Coming back from the "Display over other apps" screen: start the bubble if allowed now.
-        if (Prefs.bubbleWanted(this) && Settings.canDrawOverlays(this) && !BubbleService.isRunning) {
-            BubbleService.start(this)
+        // Coming back from the "Display over other apps" screen: turn it on if allowed now.
+        if (Prefs.floatingWanted(this) && Settings.canDrawOverlays(this) && !FloatingService.isRunning) {
+            FloatingService.start(this)
             main.postDelayed({ refresh() }, 400)
         }
         refresh()
@@ -169,19 +186,19 @@ class MainActivity : Activity() {
         }
 
         val canDraw = Settings.canDrawOverlays(this)
-        val running = BubbleService.isRunning
-        bubbleStatus.text = getString(
+        val running = FloatingService.isRunning
+        floatingStatus.text = getString(
             when {
-                !canDraw -> R.string.bubble_needs_permission
-                running -> R.string.bubble_on
-                else -> R.string.bubble_off
+                !canDraw -> R.string.floating_needs_permission
+                running -> R.string.floating_on
+                else -> R.string.floating_off
             }
         )
-        bubbleBtn.text = getString(
+        floatingBtn.text = getString(
             when {
-                !canDraw -> R.string.bubble_btn_permission
-                running -> R.string.bubble_btn_off
-                else -> R.string.bubble_btn_on
+                !canDraw -> R.string.floating_btn_permission
+                running -> R.string.floating_btn_off
+                else -> R.string.floating_btn_on
             }
         )
 
@@ -191,29 +208,29 @@ class MainActivity : Activity() {
         loadRecent()
     }
 
-    // ---------- Bubble ----------
+    // ---------- L gesture / bubble ----------
 
-    private fun onBubbleButton() {
+    private fun onFloatingButton() {
         if (!Settings.canDrawOverlays(this)) {
-            Prefs.setBubbleWanted(this, true)
+            Prefs.setFloatingWanted(this, true)
             toast("Turn on \"Allow display over other apps\" for Arth, then come back")
             startActivitySafely(
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
             )
             return
         }
-        if (BubbleService.isRunning) {
-            Prefs.setBubbleWanted(this, false)
-            BubbleService.stop()
+        if (FloatingService.isRunning) {
+            Prefs.setFloatingWanted(this, false)
+            FloatingService.stop()
         } else {
             if (Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) {
-                // Optional: lets the "Hide bubble" notification show. The bubble works either way.
+                // Optional: lets the "Turn off" notification show. The gesture works either way.
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
             }
-            Prefs.setBubbleWanted(this, true)
-            BubbleService.start(this)
+            Prefs.setFloatingWanted(this, true)
+            FloatingService.start(this)
         }
         main.postDelayed({ refresh() }, 400)
     }
@@ -322,6 +339,10 @@ class MainActivity : Activity() {
         if (text.isNotBlank()) i.putExtra(LookupActivity.EXTRA_QUERY, text.trim())
         startActivity(i)
     }
+
+    private fun openAppInfo() = startActivitySafely(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+    )
 
     private fun openUrl(url: String) = startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
