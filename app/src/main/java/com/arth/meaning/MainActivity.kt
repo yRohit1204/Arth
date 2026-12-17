@@ -102,25 +102,55 @@ class MainActivity : Activity() {
 
         // Open from anywhere: L gesture (left / right edge) or bubble
         val triggerGroup = view<RadioGroup>(R.id.triggerGroup)
+        val shakeOptions = view<View>(R.id.shakeOptions)
         triggerGroup.check(
             when (Prefs.trigger(this)) {
+                Prefs.TRIGGER_LEFT -> R.id.triggerLeft
                 Prefs.TRIGGER_RIGHT -> R.id.triggerRight
                 Prefs.TRIGGER_BUBBLE -> R.id.triggerBubble
-                else -> R.id.triggerLeft
+                else -> R.id.triggerShake
             }
         )
+        shakeOptions.visibility = if (Prefs.trigger(this) == Prefs.TRIGGER_SHAKE) View.VISIBLE else View.GONE
         triggerGroup.setOnCheckedChangeListener { _, checkedId ->
-            Prefs.setTrigger(
-                this,
-                when (checkedId) {
-                    R.id.triggerRight -> Prefs.TRIGGER_RIGHT
-                    R.id.triggerBubble -> Prefs.TRIGGER_BUBBLE
-                    else -> Prefs.TRIGGER_LEFT
-                }
-            )
+            val trigger = when (checkedId) {
+                R.id.triggerLeft -> Prefs.TRIGGER_LEFT
+                R.id.triggerRight -> Prefs.TRIGGER_RIGHT
+                R.id.triggerBubble -> Prefs.TRIGGER_BUBBLE
+                else -> Prefs.TRIGGER_SHAKE
+            }
+            Prefs.setTrigger(this, trigger)
+            shakeOptions.visibility = if (trigger == Prefs.TRIGGER_SHAKE) View.VISIBLE else View.GONE
             if (FloatingService.isRunning) FloatingService.start(this) // switch over right away
             main.postDelayed({ refresh() }, 400)
         }
+
+        val shakeGroup = view<RadioGroup>(R.id.shakeGroup)
+        shakeGroup.check(
+            when (Prefs.shakeSensitivity(this)) {
+                "light" -> R.id.shakeLight
+                "hard" -> R.id.shakeHard
+                else -> R.id.shakeMedium
+            }
+        )
+        shakeGroup.setOnCheckedChangeListener { _, checkedId ->
+            Prefs.setShakeSensitivity(
+                this,
+                when (checkedId) {
+                    R.id.shakeLight -> "light"
+                    R.id.shakeHard -> "hard"
+                    else -> "medium"
+                }
+            )
+            if (FloatingService.isRunning) FloatingService.start(this)
+        }
+
+        val autoListen = view<Switch>(R.id.autoListenSwitch)
+        autoListen.isChecked = Prefs.autoListen(this)
+        autoListen.setOnCheckedChangeListener { _, checked -> Prefs.setAutoListen(this, checked) }
+        val pauseMedia = view<Switch>(R.id.pauseMediaSwitch)
+        pauseMedia.isChecked = Prefs.pauseMedia(this)
+        pauseMedia.setOnCheckedChangeListener { _, checked -> Prefs.setPauseMedia(this, checked) }
         floatingBtn.setOnClickListener { onFloatingButton() }
         view<Button>(R.id.floatingAppInfoBtn).setOnClickListener { openAppInfo() }
 

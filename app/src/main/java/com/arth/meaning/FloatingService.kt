@@ -5,9 +5,12 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.KeyguardManager
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.Canvas
@@ -18,8 +21,15 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -32,14 +42,17 @@ import android.widget.Toast
 import kotlin.math.abs
 
 /**
- * Lets you open Arth from any app, in one of two ways (chosen in the app):
+ * Lets you open Arth from any app (chosen in the app):
  *
- *  - L GESTURE (default): an invisible, thin strip along the screen edge.
- *    Put a finger on the edge, slide down, then slide across, like writing "L".
- *    Nothing is visible on screen; the strip glows only while you touch it.
+ *  - SHAKE (default): a quick, firm shake of the phone. Nothing on screen and no
+ *    touch needed, so it works over full-screen video. Uses the accelerometer only
+ *    while the screen is on and unlocked.
+ *  - L GESTURE: an invisible strip along the screen edge. Finger on the edge,
+ *    slide down, then across, like writing "L".
  *  - BUBBLE: the floating "अ" bubble. Tap to open, drag to move, long-press to turn off.
  *
- * Android needs a (silent) notification to keep this running.
+ * Android needs a (silent) notification to keep this running. Its "Look up"
+ * button is one more way to open Arth.
  */
 class FloatingService : Service() {
 
@@ -47,6 +60,8 @@ class FloatingService : Service() {
         const val ACTION_STOP = "com.arth.meaning.STOP_FLOATING"
         private const val CHANNEL_ID = "floating"
         private const val NOTIFICATION_ID = 42
+        private const val FALLBACK_CHANNEL_ID = "lookup"
+        private const val FALLBACK_NOTIFICATION_ID = 43
 
         private var instance: FloatingService? = null
 
@@ -67,6 +82,12 @@ class FloatingService : Service() {
         fun setPopupShowing(showing: Boolean) {
             instance?.onPopupShowing(showing)
         }
+
+        /** The card opened, so the "tap to look up" fallback notification isn't needed. */
+        fun cancelFallback(ctx: Context) {
+            (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .cancel(FALLBACK_NOTIFICATION_ID)
+        }
     }
 
     private lateinit var wm: WindowManager
@@ -74,6 +95,28 @@ class FloatingService : Service() {
     private var overlay: View? = null
     private var mode = ""
     private var hiddenForPopup = false
+    private var popupShowing = false
+    private val main = Handler(Looper.getMainLooper())
+
+    // Shake detection
+    private var detector = ShakeDetector(ShakeDetector.MEDIUM)
+    private var listening = false
+    private var screenOn = true
+    private var lastShakeAt = 0L
+    private val sensorListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val v = event.values
+            if (v.size >= 3 && detector.add(event.timestamp, v[0], v[1], v[2])) onShake()
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            screenOn = intent.action != Intent.ACTION_SCREEN_OFF
+            updateShakeListening()   // no sensor use while the screen is off
+        }
+    }
 
     private val density get() = resources.displayMetrics.density
 
@@ -83,6 +126,12 @@ class FloatingService : Service() {
         super.onCreate()
         instance = this
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(screenReceiver, filter)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -106,10 +155,16 @@ class FloatingService : Service() {
         if (overlay != null && newMode != mode) removeOverlay() // setting changed: rebuild
         mode = newMode
         if (overlay == null && !hiddenForPopup) addOverlay()
+        updateShakeListening(restart = true)  // picks up a changed sensitivity too
         return START_STICKY
     }
 
     override fun onDestroy() {
+        stopShakeListening()
+        try {
+            unregisterReceiver(screenReceiver)
+        } catch (_: Exception) {
+        }
         removeOverlay()
         if (instance === this) instance = null
         super.onDestroy()
@@ -128,6 +183,7 @@ class FloatingService : Service() {
     }
 
     private fun shutdown() {
+        stopShakeListening()
         removeOverlay()
         hiddenForPopup = false
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -152,11 +208,19 @@ class FloatingService : Service() {
             this, 1, Intent(this, FloatingService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE
         )
+        val lookUp = PendingIntent.getActivity(
+            this, 2,
+            Intent(this, LookupActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(LookupActivity.EXTRA_VIA_GESTURE, true),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
         val text = getString(
             when (mode) {
                 Prefs.TRIGGER_BUBBLE -> R.string.notif_text_bubble
                 Prefs.TRIGGER_RIGHT -> R.string.notif_text_right
-                else -> R.string.notif_text_left
+                Prefs.TRIGGER_LEFT -> R.string.notif_text_left
+                else -> R.string.notif_text_shake
             }
         )
         val notification = Notification.Builder(this, CHANNEL_ID)
@@ -165,6 +229,7 @@ class FloatingService : Service() {
             .setContentText(text)
             .setContentIntent(openApp)
             .setOngoing(true)
+            .addAction(Notification.Action.Builder(null as Icon?, getString(R.string.notif_look_up), lookUp).build())
             .addAction(Notification.Action.Builder(null as Icon?, getString(R.string.notif_turn_off), stop).build())
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
@@ -177,7 +242,31 @@ class FloatingService : Service() {
     // ---------- Overlay management ----------
 
     private fun addOverlay() {
-        if (mode == Prefs.TRIGGER_BUBBLE) addBubble() else addEdgeStrip(left = mode != Prefs.TRIGGER_RIGHT)
+        when (mode) {
+            Prefs.TRIGGER_BUBBLE -> addBubble()
+            Prefs.TRIGGER_LEFT -> addEdgeStrip(left = true)
+            Prefs.TRIGGER_RIGHT -> addEdgeStrip(left = false)
+            else -> addAnchor()
+        }
+    }
+
+    /**
+     * Shake mode: a 1×1 pixel, see-through, untouchable window. You can't see or touch it,
+     * but Android 15+ only lets an app open itself from the background while it has a
+     * window on screen, so this is what lets a shake open Arth over YouTube.
+     */
+    private fun addAnchor() {
+        val params = WindowManager.LayoutParams(
+            1, 1,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+        }
+        show(View(this), params)
     }
 
     private fun removeOverlay() {
@@ -202,6 +291,8 @@ class FloatingService : Service() {
     }
 
     private fun onPopupShowing(showing: Boolean) {
+        popupShowing = showing
+        updateShakeListening()
         if (showing) {
             if (overlay != null) {
                 removeOverlay()
@@ -214,11 +305,84 @@ class FloatingService : Service() {
     }
 
     private fun openLookup() {
+        val askedAt = SystemClock.uptimeMillis()
         try {
-            startActivity(Intent(this, LookupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) {
-            Toast.makeText(this, "Couldn't open Arth: ${e.message}", Toast.LENGTH_SHORT).show()
+            startActivity(
+                Intent(this, LookupActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(LookupActivity.EXTRA_VIA_GESTURE, true)
+            )
+        } catch (_: Exception) {
         }
+        // Some phones silently block apps from opening themselves. If the card didn't
+        // appear, pop up a notification to tap instead.
+        main.postDelayed({
+            if (LookupActivity.lastShownAt < askedAt) showFallbackNotification()
+        }, 1200)
+    }
+
+    private fun showFallbackNotification() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(FALLBACK_CHANNEL_ID) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(FALLBACK_CHANNEL_ID, "Tap to look up", NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = "Shown if your phone blocks Arth from opening by itself" }
+            )
+        }
+        val open = PendingIntent.getActivity(
+            this, 3,
+            Intent(this, LookupActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(LookupActivity.EXTRA_VIA_GESTURE, true),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val n = Notification.Builder(this, FALLBACK_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_arth)
+            .setContentTitle(getString(R.string.fallback_title))
+            .setContentText(getString(R.string.fallback_text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setTimeoutAfter(15_000)
+            .build()
+        try {
+            nm.notify(FALLBACK_NOTIFICATION_ID, n)
+        } catch (_: Exception) {
+        }
+    }
+
+    // ==========================================================================
+    // Shake
+    // ==========================================================================
+
+    private fun updateShakeListening(restart: Boolean = false) {
+        val want = mode == Prefs.TRIGGER_SHAKE && screenOn && !popupShowing
+        if (!want) {
+            stopShakeListening()
+            return
+        }
+        if (listening && !restart) return
+        stopShakeListening()
+        val sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val accelerometer = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
+        detector = ShakeDetector(Prefs.shakeThreshold(this))
+        listening = sm.registerListener(sensorListener, accelerometer, SensorManager.SENSOR_DELAY_GAME)
+    }
+
+    private fun stopShakeListening() {
+        if (!listening) return
+        (getSystemService(Context.SENSOR_SERVICE) as SensorManager).unregisterListener(sensorListener)
+        listening = false
+        detector.clear()
+    }
+
+    private fun onShake() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastShakeAt < 1500) return   // one shake = one open
+        lastShakeAt = now
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (km.isKeyguardLocked) return        // ignore shakes on the lock screen
+        overlay?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        openLookup()
     }
 
     // ==========================================================================
@@ -230,7 +394,7 @@ class FloatingService : Service() {
         val view = EdgeStripView(this, left)
         // Upper-middle part of the edge only, so it never covers the keyboard.
         val params = WindowManager.LayoutParams(
-            (18 * density).toInt(),
+            (28 * density).toInt(),
             (screenH * 0.36f).toInt(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,

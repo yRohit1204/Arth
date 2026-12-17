@@ -2,14 +2,20 @@ package com.arth.meaning
 
 import android.app.Activity
 import android.app.SearchManager
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.view.KeyEvent
 import android.view.View
@@ -37,12 +43,22 @@ import java.util.concurrent.Executors
  *
  * Opened with no text (gesture, tile, shortcut)? If you copied something in
  * the last 90 seconds, Arth looks that up straight away.
+ *
+ * Opened by shake / L / bubble: it pauses the video or music underneath
+ * (resumed when the card closes) and starts voice input, so you can just say
+ * the word you heard. 🎤 = English (India), long-press 🎤 = Hindi.
  */
 class LookupActivity : Activity() {
 
     companion object {
         const val EXTRA_QUERY = "com.arth.meaning.QUERY"
+        const val EXTRA_VIA_GESTURE = "com.arth.meaning.VIA_GESTURE"
+        private const val REQ_VOICE = 7
         private val io = Executors.newSingleThreadExecutor()
+
+        /** When the card last appeared (uptime ms); lets the gesture service notice a blocked launch. */
+        @Volatile
+        var lastShownAt = 0L
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -66,6 +82,9 @@ class LookupActivity : Activity() {
     private var requestId = 0
     private var wantKeyboard = false
     private var tryClipboard = false
+    private var listenWhenFocused = false
+    private var waitingForVoice = false
+    private var focusRequest: AudioFocusRequest? = null
     private var cardBasePaddingBottom = 0
 
     private var tts: TextToSpeech? = null
@@ -110,6 +129,12 @@ class LookupActivity : Activity() {
         view<ImageButton>(R.id.speakBtn).setOnClickListener { speak() }
         view<ImageButton>(R.id.copyBtn).setOnClickListener { copy() }
         view<ImageButton>(R.id.webBtn).setOnClickListener { searchWeb() }
+        val mic = view<ImageButton>(R.id.micBtn)
+        mic.setOnClickListener { startVoice("en-IN") }
+        mic.setOnLongClickListener {
+            startVoice("hi-IN")
+            true
+        }
 
         animateIn()
         handleIntent(intent)
@@ -121,6 +146,12 @@ class LookupActivity : Activity() {
         handleIntent(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        lastShownAt = SystemClock.uptimeMillis()
+        FloatingService.cancelFallback(this)
+    }
+
     override fun onStart() {
         super.onStart()
         FloatingService.setPopupShowing(true)   // hide the bubble/strip while the card is open
@@ -130,12 +161,14 @@ class LookupActivity : Activity() {
         super.onStop()
         FloatingService.setPopupShowing(false)
         // Leaving the card (Home, another app) closes it, like a real popup.
-        if (!isChangingConfigurations) finish()
+        // (Not while the voice-input screen is on top of it.)
+        if (!isChangingConfigurations && !waitingForVoice) finish()
     }
 
     override fun onDestroy() {
         tts?.shutdown()
         tts = null
+        resumeOtherAudio()
         super.onDestroy()
     }
 
@@ -145,7 +178,15 @@ class LookupActivity : Activity() {
         // The clipboard can only be read while our window has focus (Android 10+).
         if (tryClipboard) {
             tryClipboard = false
-            if (lookUpFreshClipboard()) return
+            if (lookUpFreshClipboard()) {
+                listenWhenFocused = false
+                return
+            }
+        }
+        if (listenWhenFocused) {
+            listenWhenFocused = false
+            startVoice("en-IN")
+            return
         }
         if (result.visibility != View.VISIBLE && loading.visibility != View.VISIBLE) loadChips()
         if (wantKeyboard) {
@@ -157,6 +198,9 @@ class LookupActivity : Activity() {
     // ---------- Entry points ----------
 
     private fun handleIntent(i: Intent) {
+        val viaGesture = i.getBooleanExtra(EXTRA_VIA_GESTURE, false)
+        if (viaGesture && Prefs.pauseMedia(this)) pauseOtherAudio()
+
         val text = when (i.action) {
             Intent.ACTION_PROCESS_TEXT -> i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             Intent.ACTION_SEND -> i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
@@ -167,6 +211,7 @@ class LookupActivity : Activity() {
         if (text.isEmpty() || looksLikeLink(text)) {
             if (text.isNotEmpty()) toast("That's a link. Type the word you heard instead.")
             tryClipboard = text.isEmpty()
+            listenWhenFocused = text.isEmpty() && viaGesture && Prefs.autoListen(this)
             showIdle()
             return
         }
@@ -374,6 +419,72 @@ class LookupActivity : Activity() {
         }
     } catch (_: Exception) {
         false
+    }
+
+    // ---------- Voice input ----------
+
+    /** Opens Android's voice typing; the word you say is looked up. */
+    private fun startVoice(language: String) {
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            .putExtra(
+                RecognizerIntent.EXTRA_PROMPT,
+                getString(if (language.startsWith("hi")) R.string.voice_prompt_hi else R.string.voice_prompt)
+            )
+        try {
+            hideKeyboard()
+            waitingForVoice = true
+            @Suppress("DEPRECATION")
+            startActivityForResult(i, REQ_VOICE)
+        } catch (_: ActivityNotFoundException) {
+            waitingForVoice = false
+            toast("Voice typing isn't available on this phone. Type the word instead.")
+            showKeyboard()
+        }
+    }
+
+    @Deprecated("Platform callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_VOICE) return
+        waitingForVoice = false
+        val said = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
+        if (resultCode == RESULT_OK && said.isNotEmpty()) {
+            input.setText(said)
+            search(said)
+        } else {
+            wantKeyboard = true   // cancelled: let them type instead
+        }
+    }
+
+    // ---------- Pause / resume the video underneath ----------
+
+    /**
+     * Asks Android for audio focus "for a moment". YouTube and music apps pause,
+     * and resume by themselves when we give it back (when the card closes).
+     */
+    private fun pauseOtherAudio() {
+        if (focusRequest != null) return
+        val am = getSystemService(AudioManager::class.java) ?: return
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            .setOnAudioFocusChangeListener { }
+            .build()
+        if (am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focusRequest = req
+    }
+
+    private fun resumeOtherAudio() {
+        val req = focusRequest ?: return
+        getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(req)
+        focusRequest = null
     }
 
     /** For when you really wanted a web search: opens Google in the browser. */

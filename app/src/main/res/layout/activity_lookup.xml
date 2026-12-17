@@ -54,6 +54,15 @@
                 android:textSize="17sp" />
 
             <ImageButton
+                android:id="@+id/micBtn"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/voice"
+                android:src="@drawable/ic_mic"
+                android:tint="@color/accent" />
+
+            <ImageButton
                 android:id="@+id/searchBtn"
                 android:layout_width="44dp"
                 android:layout_height="44dp"

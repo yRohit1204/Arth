@@ -16,12 +16,13 @@ For example, if you select **procrastinate**, a card slides up over your app sho
 |---|---|---|
 | **1. Select text** | Long-press a word in any app → tap **Arth** in the menu (sometimes under ⋮) | Reading: Chrome, news, WhatsApp, PDFs |
 | **…or "Web search"** | In apps whose menu has **Web search**: tap it once, pick **Arth → Always**. From then on it opens Arth | One tap, right in the menu |
-| **2. Draw an L** | Finger on the **left edge** (upper half), slide **down**, then **right**. Nothing is shown on screen | YouTube and videos, and anywhere else |
-| **Copy + L** | Select a word → **Copy** → draw the L: the meaning shows straight away (works for anything copied in the last 90 s) | The fastest way in any app |
+| **2. Shake the phone** | A quick, firm shake. Arth opens on top, **pauses the video**, and **listens**: say the word you heard. Close it and the video carries on | YouTube and any video, even full screen |
+| **Copy + shake** | Select a word → **Copy** → shake: the meaning shows straight away (anything copied in the last 90 s) | The fastest way in any app |
+| **Notification** | Pull down the notification shade → **Look up** on Arth's notification | When shaking isn't handy |
 | **3. Quick Settings tile** | Swipe down from the top → tap **Meaning** | |
 | **4. Home-screen shortcut** | Long-press the **अ** app icon → **Look up a word** | |
 
-The floating **अ bubble** is still there as an option if you prefer it, and the L can be drawn from the right edge instead (mirrored).
+Other options in Settings: draw an **L** from the screen edge, or the floating **अ bubble**. In the card, 🎤 = say a word in English, long-press 🎤 = Hindi.
 
 You can type in English, Hindi (हिंदी), or Hinglish ("jugaad", "kya matlab hai gaslighting"). Spelling mistakes are fixed for you. Every word you look up is saved on the phone, so it opens instantly and offline the next time. Tap 🔊 to hear the pronunciation.
 
@@ -61,11 +62,11 @@ Good to know about the free plan:
 
 Open **Arth**:
 1. Choose **Gemini (free)**, **paste your key** → *Save*.
-2. Under **Open Arth from anywhere**, tap **Turn on** → allow *Display over other apps* → come back.
+2. Under **Open Arth from anywhere**, keep **Shake the phone**, tap **Turn on** → allow *Display over other apps* → come back. Too easy or too hard to trigger? Change **How firm a shake**.
    - Android says **"App was denied access"**? Tap **App info** in Arth → **⋮** (top right) → **Allow restricted settings**, then try again. Android does this for apps installed outside the Play Store.
 3. (Optional) **Add the tile** to Quick Settings.
 
-Then test it: long-press any word in an app and tap **Arth**, or copy a word and draw an L from the left edge.
+Then test it: play a YouTube video, shake the phone, and say a word.
 
 ---
 
@@ -81,20 +82,23 @@ The code for a "special gesture" (hold both volume keys, or the accessibility bu
 ## Phone-specific tips (Xiaomi / Redmi / POCO / Realme / Oppo / Vivo)
 
 These phones block apps more aggressively than stock Android:
-- **L gesture (or bubble) does nothing?** Go to *App info → Other permissions* and turn on **"Display pop-up windows while running in the background"**. Also check **"Display pop-up window"**.
+- **Shake (or L, or bubble) does nothing, or a "Tap to look up" notification appears instead?** Go to *App info → Other permissions* and turn on **"Display pop-up windows while running in the background"**. Also check **"Display pop-up window"**.
 - **Gesture stops working after a while?** Go to *App info → Battery* and set it to **No restrictions**, and turn on **Autostart**.
-- **"Arth" missing in an app's menu?** Some apps (Instagram, some games) hide the text menu. Copy the word and draw the L instead.
-- **Banking/UPI app warns about a "screen overlay"?** That's the invisible gesture strip. Turn it off from Arth's notification while you use that app.
+- **"Arth" missing in an app's menu?** Some apps (Instagram, some games) hide the text menu. Copy the word and shake instead.
+- **Banking/UPI app warns about a "screen overlay"?** Shake mode keeps a 1-pixel invisible window on screen (Android 15+ only lets apps open themselves while they have one). Tap **Turn off** on Arth's notification while you use that app.
+- **The L gesture scrolls the page instead?** Many phones (realme/OPPO especially) ignore touches right at the screen edge. Use Shake, or start the L a little further from the edge.
 
 ## Privacy
 
 - Your API key stays in the app's private storage on your phone.
 - A word is sent to Gemini (or Claude) **only** when you look it up. Nothing else leaves the phone.
 
-## Tuning the L gesture
+## Tuning the gestures
+
+- **Shake:** `ShakeDetector.kt`: the LIGHT/MEDIUM/FIRM thresholds (m/s²) and the half-second window.
 
 In `FloatingService.kt`:
-- **Where the invisible strip is:** `addEdgeStrip()`: 18dp wide, from 16% down the screen, 36% of the screen tall (kept above the keyboard).
+- **Where the invisible L strip is:** `addEdgeStrip()`: 28dp wide, from 16% down the screen, 36% of the screen tall (kept above the keyboard).
 - **How strict the L is:** `object LShape` at the bottom: minimum stroke length, allowed wobble, and time limit.
 - **Other shapes** (e.g. a "V" or a circle): write another `matches()` and call it from `LGestureListener`.
 
@@ -113,7 +117,8 @@ app/src/main/
 │   ├── LookupActivity.kt          the floating meaning card
 │   ├── MeaningClient.kt           calls Gemini (free) or Claude + the prompt (edit answer style here)
 │   ├── Meaning.kt                 result model + on-phone cache / recent words
-│   ├── FloatingService.kt         invisible edge strip that recognises the L (or the अ bubble)
+│   ├── FloatingService.kt         shake / L / bubble: opens Arth from any app
+│   ├── ShakeDetector.kt           recognises a deliberate shake
 │   ├── ArthAccessibilityService.kt  volume-key gesture (off for now, see above)
 │   ├── ArthTileService.kt         Quick Settings tile
 │   ├── MainActivity.kt            setup screen

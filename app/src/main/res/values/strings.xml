@@ -11,11 +11,14 @@
     <string name="a11y_description">Lets you open Arth from anywhere with the accessibility shortcut: hold both volume keys, tap the accessibility button, or swipe up with two fingers. If you have selected a word on screen, Arth shows its meaning straight away. Arth only reads text you have selected, ignores password fields, and never saves or sends anything on its own.</string>
 
     <!-- Lookup card -->
-    <string name="input_hint">Type a word… English, हिंदी, Hinglish</string>
+    <string name="input_hint">Type or say a word… English, हिंदी</string>
     <string name="search">Search</string>
     <string name="speak">Pronounce</string>
     <string name="copy">Copy</string>
     <string name="search_web">Search the web</string>
+    <string name="voice">Say the word (long-press for Hindi)</string>
+    <string name="voice_prompt">Say the word or phrase</string>
+    <string name="voice_prompt_hi">शब्द बोलिए</string>
     <string name="shortcut_short">Look up</string>
     <string name="shortcut_long">Look up a word</string>
     <string name="finding">Finding the meaning…</string>
@@ -33,6 +36,10 @@
     <string name="edge_description">Arth gesture area</string>
     <string name="bubble_off_toast">Bubble turned off. Turn it on again from the Arth app.</string>
     <string name="notif_title">Arth is ready</string>
+    <string name="notif_text_shake">Shake your phone to look up a word</string>
+    <string name="notif_look_up">Look up</string>
+    <string name="fallback_title">Tap to look up a word</string>
+    <string name="fallback_text">Your phone stopped Arth from opening by itself. Tap here.</string>
     <string name="notif_text_left">Draw an L from the left edge to look up a word</string>
     <string name="notif_text_right">Draw a mirrored L from the right edge to look up a word</string>
     <string name="notif_text_bubble">Tap the अ bubble in any app to look up a word</string>
@@ -60,10 +67,17 @@
     <string name="select_status">✓ Always on. Nothing to set up.</string>
 
     <string name="floating_title">2 · Open Arth from anywhere</string>
-    <string name="floating_body">Nothing stays on your screen. Put one finger on the left edge of the screen (upper half), slide down, then slide right, like writing L. Arth opens.\n\nFastest: select a word → tap Copy → draw the L. Arth shows the meaning straight away.</string>
+    <string name="floating_body">Watching a video and hear a word you don\'t know? Give your phone a quick, firm shake. Arth opens on top, pauses the video and listens: just say the word. Close the card and the video carries on.\n\nCopied a word just before? Arth looks that up instead. Nothing stays on your screen.</string>
+    <string name="trigger_shake">Shake the phone (recommended)</string>
     <string name="trigger_left">Draw L from the left edge</string>
     <string name="trigger_right">Draw a mirrored L from the right edge</string>
     <string name="trigger_bubble">Floating अ bubble (always visible)</string>
+    <string name="shake_strength">How firm a shake:</string>
+    <string name="shake_light">Light</string>
+    <string name="shake_medium">Medium</string>
+    <string name="shake_hard">Firm</string>
+    <string name="auto_listen_switch">Start listening when it opens (say the word)</string>
+    <string name="pause_media_switch">Pause the video while Arth is open</string>
     <string name="floating_needs_permission">Needs permission: \"Display over other apps\"</string>
     <string name="floating_on">✓ On</string>
     <string name="floating_off">Off</string>
