@@ -45,41 +45,22 @@ object Prefs {
     fun setHinglish(ctx: Context, value: Boolean) =
         sp(ctx).edit().putBoolean("hinglish", value).apply()
 
-    // How to open Arth from any app: shake (default), invisible L on the left/right edge, or the bubble.
-    const val TRIGGER_SHAKE = "shake"
-    const val TRIGGER_LEFT = "edge_left"
-    const val TRIGGER_RIGHT = "edge_right"
-    const val TRIGGER_BUBBLE = "bubble"
+    /** Bubble slides into the screen edge (only a sliver showing) when not in use. */
+    fun autoPark(ctx: Context): Boolean = sp(ctx).getBoolean("auto_park", true)
+    fun setAutoPark(ctx: Context, value: Boolean) =
+        sp(ctx).edit().putBoolean("auto_park", value).apply()
 
-    fun trigger(ctx: Context): String =
-        when (val t = sp(ctx).getString("trigger", TRIGGER_SHAKE)) {
-            TRIGGER_LEFT, TRIGGER_RIGHT, TRIGGER_BUBBLE -> t
-            else -> TRIGGER_SHAKE
-        }
-
-    /** "light", "medium" or "hard": how firm a shake must be. */
-    fun shakeSensitivity(ctx: Context): String = sp(ctx).getString("shake_sensitivity", "medium") ?: "medium"
-    fun setShakeSensitivity(ctx: Context, value: String) =
-        sp(ctx).edit().putString("shake_sensitivity", value).apply()
-    fun shakeThreshold(ctx: Context): Float = when (shakeSensitivity(ctx)) {
-        "light" -> ShakeDetector.LIGHT
-        "hard" -> ShakeDetector.HARD
-        else -> ShakeDetector.MEDIUM
-    }
-
-    /** Opened by shake/gesture/bubble with nothing copied: start voice input straight away. */
+    /** Opened from the bubble with nothing copied: start voice input straight away. */
     fun autoListen(ctx: Context): Boolean = sp(ctx).getBoolean("auto_listen", true)
     fun setAutoListen(ctx: Context, value: Boolean) =
         sp(ctx).edit().putBoolean("auto_listen", value).apply()
 
-    /** Opened by shake/gesture/bubble: pause the video/music while the card is open. */
+    /** Opened from the bubble: pause the video/music while the card is open. */
     fun pauseMedia(ctx: Context): Boolean = sp(ctx).getBoolean("pause_media", true)
     fun setPauseMedia(ctx: Context, value: Boolean) =
         sp(ctx).edit().putBoolean("pause_media", value).apply()
-    fun setTrigger(ctx: Context, value: String) =
-        sp(ctx).edit().putString("trigger", value).apply()
 
-    /** Whether the user wants the gesture/bubble on (restored after reboot). */
+    /** Whether the user wants the bubble on (restored after reboot). */
     fun floatingWanted(ctx: Context): Boolean = sp(ctx).getBoolean("bubble_wanted", false)
     fun setFloatingWanted(ctx: Context, value: Boolean) =
         sp(ctx).edit().putBoolean("bubble_wanted", value).apply()

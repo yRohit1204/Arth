@@ -33,15 +33,11 @@
 
     <!-- Gesture / bubble -->
     <string name="bubble_description">Arth: look up a word</string>
-    <string name="edge_description">Arth gesture area</string>
     <string name="bubble_off_toast">Bubble turned off. Turn it on again from the Arth app.</string>
     <string name="notif_title">Arth is ready</string>
-    <string name="notif_text_shake">Shake your phone to look up a word</string>
     <string name="notif_look_up">Look up</string>
     <string name="fallback_title">Tap to look up a word</string>
     <string name="fallback_text">Your phone stopped Arth from opening by itself. Tap here.</string>
-    <string name="notif_text_left">Draw an L from the left edge to look up a word</string>
-    <string name="notif_text_right">Draw a mirrored L from the right edge to look up a word</string>
     <string name="notif_text_bubble">Tap the अ bubble in any app to look up a word</string>
     <string name="notif_turn_off">Turn off</string>
 
@@ -66,16 +62,11 @@
     <string name="select_body">In any app, long-press a word and tap \"Arth\" in the menu that pops up. In some apps it\'s under ⋮: Android puts other apps\' buttons after the app\'s own ones, and Arth can\'t move itself to the front.\n\nApps with a \"Web search\" button: tap it once, pick Arth and \"Always\". From then on \"Web search\" opens Arth (the 🌐 button in Arth still searches the web).</string>
     <string name="select_status">✓ Always on. Nothing to set up.</string>
 
-    <string name="floating_title">2 · Open Arth from anywhere</string>
-    <string name="floating_body">Watching a video and hear a word you don\'t know? Give your phone a quick, firm shake. Arth opens on top, pauses the video and listens: just say the word. Close the card and the video carries on.\n\nCopied a word just before? Arth looks that up instead. Nothing stays on your screen.</string>
-    <string name="trigger_shake">Shake the phone (recommended)</string>
-    <string name="trigger_left">Draw L from the left edge</string>
-    <string name="trigger_right">Draw a mirrored L from the right edge</string>
-    <string name="trigger_bubble">Floating अ bubble (always visible)</string>
-    <string name="shake_strength">How firm a shake:</string>
-    <string name="shake_light">Light</string>
-    <string name="shake_medium">Medium</string>
-    <string name="shake_hard">Firm</string>
+    <string name="floating_title">2 · Floating अ bubble</string>
+    <string name="floating_body">Tap the अ bubble in any app (even over YouTube) to open Arth. It pauses the video and listens, so you can just say the word you heard. Copied a word just before? Arth looks that up instead.
+
+When you\'re not using it, the bubble parks in the left or right edge with only a thin sliver showing. Tap the sliver to open Arth, drag it to move it to the other side, long-press to turn it off.</string>
+    <string name="auto_park_switch">Park at the edge when not in use</string>
     <string name="auto_listen_switch">Start listening when it opens (say the word)</string>
     <string name="pause_media_switch">Pause the video while Arth is open</string>
     <string name="floating_needs_permission">Needs permission: \"Display over other apps\"</string>

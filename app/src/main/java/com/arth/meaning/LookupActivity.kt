@@ -39,12 +39,12 @@ import java.util.concurrent.Executors
  * whatever app you were using; tap outside the card or press Back to go back.
  *
  * Opened from: the text-selection menu ("Arth" or "Web search"), Share, the
- * L gesture or bubble, the Quick Settings tile, or the home-screen shortcut.
+ * bubble, the Quick Settings tile, the notification, or the home-screen shortcut.
  *
- * Opened with no text (gesture, tile, shortcut)? If you copied something in
+ * Opened with no text (bubble, tile, shortcut)? If you copied something in
  * the last 90 seconds, Arth looks that up straight away.
  *
- * Opened by shake / L / bubble: it pauses the video or music underneath
+ * Opened from the bubble: it pauses the video or music underneath
  * (resumed when the card closes) and starts voice input, so you can just say
  * the word you heard. 🎤 = English (India), long-press 🎤 = Hindi.
  */

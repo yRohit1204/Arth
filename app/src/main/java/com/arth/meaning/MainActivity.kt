@@ -100,49 +100,12 @@ class MainActivity : Activity() {
             )
         }
 
-        // Open from anywhere: L gesture (left / right edge) or bubble
-        val triggerGroup = view<RadioGroup>(R.id.triggerGroup)
-        val shakeOptions = view<View>(R.id.shakeOptions)
-        triggerGroup.check(
-            when (Prefs.trigger(this)) {
-                Prefs.TRIGGER_LEFT -> R.id.triggerLeft
-                Prefs.TRIGGER_RIGHT -> R.id.triggerRight
-                Prefs.TRIGGER_BUBBLE -> R.id.triggerBubble
-                else -> R.id.triggerShake
-            }
-        )
-        shakeOptions.visibility = if (Prefs.trigger(this) == Prefs.TRIGGER_SHAKE) View.VISIBLE else View.GONE
-        triggerGroup.setOnCheckedChangeListener { _, checkedId ->
-            val trigger = when (checkedId) {
-                R.id.triggerLeft -> Prefs.TRIGGER_LEFT
-                R.id.triggerRight -> Prefs.TRIGGER_RIGHT
-                R.id.triggerBubble -> Prefs.TRIGGER_BUBBLE
-                else -> Prefs.TRIGGER_SHAKE
-            }
-            Prefs.setTrigger(this, trigger)
-            shakeOptions.visibility = if (trigger == Prefs.TRIGGER_SHAKE) View.VISIBLE else View.GONE
-            if (FloatingService.isRunning) FloatingService.start(this) // switch over right away
-            main.postDelayed({ refresh() }, 400)
-        }
-
-        val shakeGroup = view<RadioGroup>(R.id.shakeGroup)
-        shakeGroup.check(
-            when (Prefs.shakeSensitivity(this)) {
-                "light" -> R.id.shakeLight
-                "hard" -> R.id.shakeHard
-                else -> R.id.shakeMedium
-            }
-        )
-        shakeGroup.setOnCheckedChangeListener { _, checkedId ->
-            Prefs.setShakeSensitivity(
-                this,
-                when (checkedId) {
-                    R.id.shakeLight -> "light"
-                    R.id.shakeHard -> "hard"
-                    else -> "medium"
-                }
-            )
-            if (FloatingService.isRunning) FloatingService.start(this)
+        // Floating bubble (parks at the screen edge when not in use)
+        val autoPark = view<Switch>(R.id.autoParkSwitch)
+        autoPark.isChecked = Prefs.autoPark(this)
+        autoPark.setOnCheckedChangeListener { _, checked ->
+            Prefs.setAutoPark(this, checked)
+            if (FloatingService.isRunning) FloatingService.start(this) // apply right away
         }
 
         val autoListen = view<Switch>(R.id.autoListenSwitch)

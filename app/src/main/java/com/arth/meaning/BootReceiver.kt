@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 
-/** Turns the L gesture / bubble back on after the phone restarts (if it was on). */
+/** Turns the bubble back on after the phone restarts (if it was on). */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
