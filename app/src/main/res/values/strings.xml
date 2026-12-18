@@ -22,11 +22,6 @@
     <string name="shortcut_short">Look up</string>
     <string name="shortcut_long">Look up a word</string>
     <string name="finding">Finding the meaning…</string>
-    <string name="label_meaning">Meaning</string>
-    <string name="label_hindi">हिंदी में</string>
-    <string name="label_hindi_roman">Hindi mein</string>
-    <string name="label_example">Example</string>
-    <string name="label_similar">Similar</string>
     <string name="paste_chip">Paste copied text</string>
     <string name="open_settings">Open Arth settings</string>
     <string name="try_again">Try again</string>

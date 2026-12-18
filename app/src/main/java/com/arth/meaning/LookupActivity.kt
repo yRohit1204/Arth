@@ -17,6 +17,10 @@ import android.os.Looper
 import android.os.SystemClock
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -74,8 +78,6 @@ class LookupActivity : Activity() {
     private lateinit var errorAction: Button
     private lateinit var result: View
     private lateinit var term: TextView
-    private lateinit var kind: TextView
-    private lateinit var labelHi: TextView
 
     private var current: Meaning? = null
     private var lastQuery = ""
@@ -85,7 +87,6 @@ class LookupActivity : Activity() {
     private var listenWhenFocused = false
     private var waitingForVoice = false
     private var focusRequest: AudioFocusRequest? = null
-    private var cardBasePaddingBottom = 0
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -105,10 +106,7 @@ class LookupActivity : Activity() {
         errorAction = view(R.id.errorAction)
         result = view(R.id.result)
         term = view(R.id.term)
-        kind = view(R.id.kind)
-        labelHi = view(R.id.labelHi)
 
-        cardBasePaddingBottom = card.paddingBottom
         applyInsets()
 
         root.setOnClickListener { finish() }   // tap outside the card = close
@@ -302,31 +300,39 @@ class LookupActivity : Activity() {
         chipsScroll.visibility = View.GONE
         result.visibility = View.VISIBLE
 
-        term.text = m.term
+        // "procrastinate  · verb" (the type in a quieter colour)
         val kindLabel = listOf(
             m.partOfSpeech,
             m.kind.takeIf { it in setOf("idiom", "slang", "abbreviation", "phrase") }.orEmpty()
-        ).filter { it.isNotBlank() }.distinct().joinToString("  ·  ")
-        kind.text = kindLabel
-        kind.visibility = if (kindLabel.isEmpty()) View.GONE else View.VISIBLE
+        ).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+        val title = SpannableStringBuilder(m.term)
+        if (kindLabel.isNotEmpty()) {
+            val start = title.length
+            title.append("  ·  ").append(kindLabel)
+            title.setSpan(ForegroundColorSpan(getColor(R.color.hint)), start, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            title.setSpan(StyleSpan(android.graphics.Typeface.NORMAL), start, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        term.text = title
 
-        labelHi.text = getString(if (Prefs.hinglish(this)) R.string.label_hindi_roman else R.string.label_hindi)
-        setPair(R.id.labelEn, R.id.meaningEn, m.meaningEn)
-        setPair(R.id.labelHi, R.id.meaningHi, m.meaningHi)
-        setPair(R.id.labelExample, R.id.example, m.example)
-        setPair(R.id.labelSimilar, R.id.similar, m.similar.joinToString(", "))
+        // Hindi first (big), then English (smaller), then similar words, then an example.
+        setText(R.id.meaningHi, m.meaningHi)
+        setText(R.id.meaningEn, m.meaningEn)
+        setText(R.id.example, m.example)
+        setText(R.id.note, m.note)
 
-        val note = view<TextView>(R.id.note)
-        note.text = m.note
-        note.visibility = if (m.note.isBlank()) View.GONE else View.VISIBLE
+        val similar = view<LinearLayout>(R.id.similarChips)
+        similar.removeAllViews()
+        for (w in m.similar) addChip(similar, w, strong = false) {
+            input.setText(w)
+            search(w)
+        }
+        view<View>(R.id.similarScroll).visibility = if (m.similar.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun setPair(labelId: Int, valueId: Int, value: String) {
-        val visible = if (value.isBlank()) View.GONE else View.VISIBLE
-        view<View>(labelId).visibility = visible
-        val v = view<TextView>(valueId)
+    private fun setText(id: Int, value: String) {
+        val v = view<TextView>(id)
         v.text = value
-        v.visibility = visible
+        v.visibility = if (value.isBlank()) View.GONE else View.VISIBLE
     }
 
     // ---------- Suggestion chips: Paste + recent words ----------
@@ -344,8 +350,8 @@ class LookupActivity : Activity() {
                 if (isFinishing || isDestroyed) return@post
                 if (result.visibility == View.VISIBLE || loading.visibility == View.VISIBLE) return@post
                 chips.removeAllViews()
-                if (pasteAvailable) addChip(getString(R.string.paste_chip), strong = true) { pasteAndSearch() }
-                for (m in recent) addChip(m.term, strong = false) {
+                if (pasteAvailable) addChip(chips, getString(R.string.paste_chip), strong = true) { pasteAndSearch() }
+                for (m in recent) addChip(chips, m.term, strong = false) {
                     input.setText(m.term)
                     search(m.term)
                 }
@@ -354,7 +360,7 @@ class LookupActivity : Activity() {
         }
     }
 
-    private fun addChip(text: String, strong: Boolean, onClick: () -> Unit) {
+    private fun addChip(target: LinearLayout, text: String, strong: Boolean, onClick: () -> Unit) {
         val d = resources.displayMetrics.density
         val chip = TextView(this).apply {
             this.text = text
@@ -362,14 +368,14 @@ class LookupActivity : Activity() {
             maxLines = 1
             setTextColor(getColor(if (strong) R.color.accent else R.color.text_primary))
             setBackgroundResource(if (strong) R.drawable.bg_chip else R.drawable.bg_chip_plain)
-            setPadding((14 * d).toInt(), (8 * d).toInt(), (14 * d).toInt(), (8 * d).toInt())
+            setPadding((14 * d).toInt(), (7 * d).toInt(), (14 * d).toInt(), (7 * d).toInt())
             setOnClickListener { onClick() }
         }
         val lp = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         )
         lp.marginEnd = (8 * d).toInt()
-        chips.addView(chip, lp)
+        target.addView(chip, lp)
     }
 
     private fun clipboardHasText(): Boolean = try {
@@ -540,15 +546,14 @@ class LookupActivity : Activity() {
     private fun applyInsets() {
         if (Build.VERSION.SDK_INT < 30) return   // older Android resizes for the keyboard by itself
         window.setDecorFitsSystemWindows(false)
-        val topGap = root.paddingTop
+        val top = root.paddingTop
+        val side = root.paddingLeft
+        val bottom = root.paddingBottom
         root.setOnApplyWindowInsetsListener { v, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars())
             val ime = insets.getInsets(WindowInsets.Type.ime())
-            v.setPadding(bars.left, bars.top + topGap, bars.right, 0)
-            card.setPadding(
-                card.paddingLeft, card.paddingTop, card.paddingRight,
-                cardBasePaddingBottom + maxOf(bars.bottom, ime.bottom)
-            )
+            // The card floats above the navigation bar and the keyboard.
+            v.setPadding(bars.left + side, bars.top + top, bars.right + side, bottom + maxOf(bars.bottom, ime.bottom))
             WindowInsets.CONSUMED
         }
     }

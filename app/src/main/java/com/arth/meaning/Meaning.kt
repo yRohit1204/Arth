@@ -30,8 +30,9 @@ data class Meaning(
     fun shareText(): String = buildString {
         append(term)
         if (partOfSpeech.isNotBlank()) append(" (").append(partOfSpeech).append(")")
-        append("\n").append(meaningEn)
         if (meaningHi.isNotBlank()) append("\n").append(meaningHi)
+        append("\n").append(meaningEn)
+        if (similar.isNotEmpty()) append("\nSimilar: ").append(similar.joinToString(", "))
         if (example.isNotBlank()) append("\nE.g. ").append(example)
     }
 
@@ -81,7 +82,7 @@ object MeaningStore {
             .trim()
 
     fun key(query: String, hinglish: Boolean): String =
-        (if (hinglish) "r:" else "d:") + normalize(query)
+        (if (hinglish) "r2:" else "d2:") + normalize(query)  // "2": simpler-meaning style
 
     private fun load(ctx: Context): LinkedHashMap<String, JSONObject> {
         cache?.let { return it }
