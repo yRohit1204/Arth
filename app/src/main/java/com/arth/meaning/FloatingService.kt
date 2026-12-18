@@ -10,10 +10,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
@@ -27,16 +29,15 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
-import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.abs
 
 /**
  * The floating "अ" bubble that opens Arth from any app.
  *
- *  - PARKING: a few seconds after you last touch it, the bubble slides into the
- *    nearest screen edge (left or right) and only a thin, faint sliver stays
- *    visible. Tap the sliver to open Arth; drag it out to move it.
+ *  - PARKING: a few seconds after you last touch it, the bubble turns into a slim
+ *    pill-shaped handle hugging the nearest screen edge (left or right).
+ *    Tap the handle to open Arth; drag it out to move it.
  *  - Tap: open Arth. Drag: move it; it snaps to the nearest edge.
  *  - Long-press: turn the bubble off.
  *
@@ -54,10 +55,15 @@ class FloatingService : Service() {
 
         /** How long the bubble stays out before parking (ms). */
         private const val PARK_DELAY_MS = 2500L
-        /** How much of the bubble stays visible when parked. */
-        private const val PARKED_VISIBLE = 0.28f
-        private const val PARKED_ALPHA = 0.45f
-        private const val NORMAL_ALPHA = 0.92f
+        /** Bubble size (dp). */
+        private const val BUBBLE_DP = 52
+        /** Parked handle: the touch area (dp)... */
+        private const val HANDLE_TOUCH_W_DP = 18
+        private const val HANDLE_TOUCH_H_DP = 72
+        /** ...and the visible pill inside it (dp). */
+        private const val HANDLE_PILL_W_DP = 4.5f
+        private const val HANDLE_PILL_H_DP = 56f
+        private const val HANDLE_EDGE_GAP_DP = 3f
 
         private var instance: FloatingService? = null
 
@@ -97,7 +103,10 @@ class FloatingService : Service() {
     private val parkRunnable = Runnable { park() }
 
     private val density get() = resources.displayMetrics.density
-    private val size get() = (54 * density).toInt()
+    private val size get() = (BUBBLE_DP * density).toInt()
+    private val handleW get() = (HANDLE_TOUCH_W_DP * density).toInt()
+    private val handleH get() = (HANDLE_TOUCH_H_DP * density).toInt()
+    private val bubbleView get() = bubble as? BubbleView
     private val screenW get() = resources.displayMetrics.widthPixels
     private val screenH get() = resources.displayMetrics.heightPixels
 
@@ -141,7 +150,7 @@ class FloatingService : Service() {
         super.onConfigurationChanged(newConfig)
         // Rotation: put it back on the same edge, inside the new screen size.
         if (bubble == null) return
-        lp.y = lp.y.coerceIn(0, maxOf(0, screenH - size))
+        lp.y = lp.y.coerceIn(0, maxOf(0, screenH - lp.height))
         moveTo(edgeX(parked), animate = false)
     }
 
@@ -196,20 +205,7 @@ class FloatingService : Service() {
     // ---------- The bubble ----------
 
     private fun addBubble() {
-        val d = density
-        val view = TextView(this).apply {
-            text = "अ"
-            setTextColor(Color.WHITE)
-            textSize = 24f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(getColor(R.color.bubble))
-                setStroke((2 * d).toInt(), Color.WHITE)
-            }
-            alpha = NORMAL_ALPHA
+        val view = BubbleView(this).apply {
             contentDescription = getString(R.string.bubble_description)
         }
         val savedX = Prefs.bubbleX(this)
@@ -218,9 +214,7 @@ class FloatingService : Service() {
         lp = WindowManager.LayoutParams(
             size, size,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, // lets it slide partly off-screen when parked
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -266,10 +260,10 @@ class FloatingService : Service() {
 
     // ---------- Parking ----------
 
-    /** x position on the current edge: fully visible, or tucked in with a sliver showing. */
+    /** x position for the current edge and state (bubble or slim handle). */
     private fun edgeX(parked: Boolean): Int {
-        val hidden = if (parked) (size * (1 - PARKED_VISIBLE)).toInt() else 0
-        return if (onLeft) -hidden else screenW - size + hidden
+        val w = if (parked) handleW else size
+        return if (onLeft) 0 else screenW - w
     }
 
     private fun scheduleParking() {
@@ -278,18 +272,39 @@ class FloatingService : Service() {
         else if (parked) unpark()
     }
 
+    /** Bubble -> slim handle on the edge (keeps the same vertical centre). */
     private fun park() {
-        val v = bubble ?: return
-        parked = true
-        v.animate().alpha(PARKED_ALPHA).setDuration(200).start()
-        moveTo(edgeX(parked = true), animate = true)
+        val v = bubbleView ?: return
+        if (parked) return
+        v.animate().alpha(0f).setDuration(120).withEndAction {
+            if (bubble !== v) return@withEndAction
+            parked = true
+            val centreY = lp.y + lp.height / 2
+            resize(handleW, handleH, edgeX(parked = true), centreY - handleH / 2)
+            v.setParked(true, onLeft)
+            v.animate().alpha(1f).setDuration(160).start()
+        }.start()
     }
 
+    /** Handle -> full bubble on the same edge. */
     private fun unpark() {
-        val v = bubble ?: return
+        val v = bubbleView ?: return
+        if (!parked) return
         parked = false
-        v.animate().alpha(NORMAL_ALPHA).setDuration(120).start()
-        moveTo(edgeX(parked = false), animate = true)
+        val centreY = lp.y + lp.height / 2
+        resize(size, size, edgeX(parked = false), centreY - size / 2)
+        v.setParked(false, onLeft)
+        v.alpha = 1f
+    }
+
+    private fun resize(w: Int, h: Int, x: Int, y: Int) {
+        val v = bubble ?: return
+        animator?.cancel()
+        lp.width = w
+        lp.height = h
+        lp.x = x
+        lp.y = y.coerceIn(0, maxOf(0, screenH - h))
+        try { wm.updateViewLayout(v, lp) } catch (_: Exception) { }
     }
 
     private fun moveTo(targetX: Int, animate: Boolean) {
@@ -315,10 +330,73 @@ class FloatingService : Service() {
     private fun snapToNearestEdge() {
         onLeft = lp.x + size / 2 < screenW / 2
         lp.y = lp.y.coerceIn(0, maxOf(0, screenH - size))
-        parked = false
         moveTo(edgeX(parked = false), animate = true)
         Prefs.setBubblePos(this, if (onLeft) 0 else screenW - size, lp.y)
         scheduleParking()
+    }
+
+    /**
+     * Draws either the round "अ" bubble or, when parked, a slim rounded pill
+     * hugging the screen edge.
+     */
+    private class BubbleView(ctx: Context) : View(ctx) {
+        private val d = ctx.resources.displayMetrics.density
+        private val accent = ctx.getColor(R.color.bubble)
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
+        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.5f * d
+            color = Color.argb(230, 255, 255, 255)
+        }
+        private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(60, 0, 0, 0) }
+        private val letter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            textSize = 22f * d
+        }
+        private val rect = RectF()
+        private var parked = false
+        private var onLeft = false
+
+        init {
+            setLayerType(LAYER_TYPE_HARDWARE, null)
+        }
+
+        fun setParked(parked: Boolean, onLeft: Boolean) {
+            this.parked = parked
+            this.onLeft = onLeft
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (parked) {
+                // Slim pill on the edge side of the touch area, with a soft outline.
+                val pw = HANDLE_PILL_W_DP * d
+                val ph = HANDLE_PILL_H_DP * d
+                val gap = HANDLE_EDGE_GAP_DP * d
+                val left = if (onLeft) gap else w - gap - pw
+                val top = (h - ph) / 2
+                rect.set(left - d, top - d, left + pw + d, top + ph + d)
+                canvas.drawRoundRect(rect, pw, pw, shadow)
+                rect.set(left, top, left + pw, top + ph)
+                fill.alpha = 235
+                canvas.drawRoundRect(rect, pw / 2, pw / 2, fill)
+                return
+            }
+            // Round bubble: soft shadow, accent fill, thin white ring, the letter अ.
+            val r = minOf(w, h) / 2 - 2 * d
+            val cx = w / 2
+            val cy = h / 2
+            canvas.drawCircle(cx, cy + d, r + d, shadow)
+            fill.alpha = 245
+            canvas.drawCircle(cx, cy, r, fill)
+            canvas.drawCircle(cx, cy, r - ring.strokeWidth / 2, ring)
+            val fm = letter.fontMetrics
+            canvas.drawText("अ", cx, cy - (fm.ascent + fm.descent) / 2, letter)
+        }
     }
 
     // ---------- Opening Arth ----------
@@ -399,7 +477,6 @@ class FloatingService : Service() {
                     startY = lp.y
                     dragging = false
                     longPressed = false
-                    v.alpha = 1f
                     v.postDelayed(longPress, ViewConfiguration.getLongPressTimeout() + 300L)
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -407,8 +484,16 @@ class FloatingService : Service() {
                     val dy = e.rawY - downY
                     if (!dragging && (abs(dx) > slop || abs(dy) > slop)) {
                         dragging = true
-                        parked = false
                         v.removeCallbacks(longPress)
+                        if (parked) {
+                            // Pulled out of the edge: back to the full bubble, centred under the finger.
+                            unpark()
+                            lp.x = (e.rawX - size / 2).toInt()
+                            lp.y = (e.rawY - size / 2).toInt()
+                            try { wm.updateViewLayout(v, lp) } catch (_: Exception) { }
+                            startX = lp.x - dx.toInt()
+                            startY = lp.y - dy.toInt()
+                        }
                     }
                     if (dragging) {
                         lp.x = startX + dx.toInt()
@@ -421,7 +506,7 @@ class FloatingService : Service() {
                     when {
                         longPressed -> Unit
                         dragging -> {
-                            v.alpha = NORMAL_ALPHA
+                            v.alpha = 1f
                             snapToNearestEdge()
                         }
                         else -> {
@@ -433,7 +518,7 @@ class FloatingService : Service() {
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     v.removeCallbacks(longPress)
-                    v.alpha = NORMAL_ALPHA
+                    v.alpha = 1f
                     if (dragging) snapToNearestEdge() else scheduleParking()
                 }
             }
